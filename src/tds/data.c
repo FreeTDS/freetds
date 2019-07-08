@@ -1786,19 +1786,25 @@ tds_get_column_funcs(TDSCONNECTION *conn, int type)
 	case SYBDECIMAL:
 		return &tds_numeric_funcs;
 	case SYBMSUDT:
-		return &tds_clrudt_funcs;
+		if (IS_TDS7_PLUS(conn))
+			return &tds_clrudt_funcs;
+		return &tds_invalid_funcs;
 	case SYBVARIANT:
 		if (IS_TDS7_PLUS(conn))
 			return &tds_variant_funcs;
-		break;
+		return &tds_invalid_funcs;
 	case SYBMSDATE:
 	case SYBMSTIME:
 	case SYBMSDATETIME2:
 	case SYBMSDATETIMEOFFSET:
-		return &tds_msdatetime_funcs;
+		if (IS_TDS7_PLUS(conn))
+			return &tds_msdatetime_funcs;
+		return &tds_invalid_funcs;
 	case SYB5BIGTIME:
 	case SYB5BIGDATETIME:
-		return &tds_sybbigtime_funcs;
+		if (IS_TDS50(conn))
+			return &tds_sybbigtime_funcs;
+		return &tds_invalid_funcs;
 	case SYBMSTABLE:
 		return &tds_mstabletype_funcs;
 	}

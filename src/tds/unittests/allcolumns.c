@@ -121,6 +121,10 @@ void tds_all_types(TDSSOCKET *tds, tds_any_type_t *func)
 		case SYB5INT8:
 			*types++ = SYBINT8;
 			break;
+		case SYB5BIGDATETIME:
+		case SYB5BIGTIME:
+			tds->conn->tds_version = TDSVER_SYB;
+			break;
 		/* TODO tds_set_column_type */
 
 		case SYBXML: /* ?? */
