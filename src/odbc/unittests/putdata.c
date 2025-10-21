@@ -16,7 +16,68 @@ to_sqlwchar(SQLWCHAR *dst, const char *src, int n)
 	return n * sizeof(SQLWCHAR);
 }
 
+/* test server unicode types only if available */
+static bool
+server_type_available(int sql_type)
+{
+	switch (sql_type) {
+	case SQL_WCHAR:
+	case SQL_WVARCHAR:
+	case SQL_WLONGVARCHAR:
+		return odbc_db_is_microsoft() && odbc_db_version_int() >= 0x08000000u;
+	}
+	return true;
+}
+
 static char sql[1024];
+
+typedef struct test_char_type
+{
+	int type, lc, sql_type;
+	const char *sql;
+} test_char_type;
+
+static const test_char_type test_char_types[] = {
+	{SQL_C_CHAR, 1, SQL_VARCHAR, "CREATE TABLE #putdata (c VARCHAR(255) NULL, b IMAGE NULL)"},
+	{SQL_C_CHAR, 1, SQL_WVARCHAR, NULL},
+	{SQL_C_WCHAR, sizeof(SQLWCHAR), SQL_VARCHAR, NULL},
+	{SQL_C_WCHAR, sizeof(SQLWCHAR), SQL_WVARCHAR, NULL},
+	{SQL_C_CHAR, 1, SQL_CHAR, NULL},
+	{SQL_C_CHAR, 1, SQL_LONGVARCHAR, "CREATE TABLE #putdata (c TEXT NULL, b IMAGE NULL)"},
+	{SQL_C_CHAR, 1, SQL_WLONGVARCHAR, NULL},
+	{SQL_C_WCHAR, sizeof(SQLWCHAR), SQL_LONGVARCHAR, NULL},
+	{SQL_C_WCHAR, sizeof(SQLWCHAR), SQL_WLONGVARCHAR, NULL},
+	{0, 0, SQL_UNKNOWN_TYPE, NULL}
+};
+
+static void
+check_inserts(unsigned char *buf)
+{
+	int i;
+	const char *p;
+	char *pp;
+
+	/* check inserts ... there should be all equal rows */
+	strcpy(sql, "IF EXISTS(SELECT * FROM #putdata WHERE ");
+	if (buf) {
+		strcat(sql, "CONVERT(VARBINARY(255),b) <> 0x");
+		/* append binary */
+		for (i = 0; i < 254; ++i)
+			sprintf(strchr(sql, 0), "%02x", buf[i]);
+		strcat(sql, " OR ");
+	}
+	strcat(sql, "CONVERT(VARCHAR(255),c) <> '");
+	/* append string */
+	pp = strchr(sql, 0);
+	p = test_text;
+	do {
+		*pp++ = *p;
+		if (*p == '\'')
+			*pp++ = *p;
+	} while (*p++);
+	strcat(sql, "') SELECT 1");
+	odbc_check_no_row(sql);
+}
 
 static void
 Test(int direct)
@@ -24,20 +85,28 @@ Test(int direct)
 	SQLLEN ind;
 	int len = sizeof(test_text) - 1, n, i;
 	const char *p;
-	char *pp;
 	SQLPOINTER ptr;
 	unsigned char buf[256], *pb;
 	SQLRETURN RetCode;
-	int type, lc, sql_type;
+	int type;
+	const test_char_type *t;
 
-	/* create table to hold data */
-	odbc_command_with_result(odbc_stmt, "DROP TABLE #putdata");
-	odbc_command("CREATE TABLE #putdata (c TEXT NULL, b IMAGE NULL)");
+	for (t = test_char_types; t->lc; ++t) {
+		int lc = t->lc;
+		int sql_type = t->sql_type;
 
-	sql_type = SQL_LONGVARCHAR;
-	type = SQL_C_CHAR;
-	lc = 1;
-	for (;;) {
+		type = t->type;
+
+		if (t->sql) {
+			if (t != test_char_types)
+				check_inserts(NULL);
+			odbc_command_with_result(odbc_stmt, "DROP TABLE #putdata");
+			odbc_command(t->sql);
+		}
+
+		if (!server_type_available(sql_type))
+			continue;
+
 		CHKBindParameter(1, SQL_PARAM_INPUT, type, sql_type, len, 0, (SQLPOINTER) 123, 0, &ind, "S");
 		/* length required */
 		ind = SQL_LEN_DATA_AT_EXEC(len * lc);
@@ -82,18 +151,6 @@ Test(int direct)
 
 		/* check state  and reset some possible buffers */
 		odbc_command("DECLARE @i INT");
-
-		/* use server ntext if available */
-		if (sql_type == SQL_LONGVARCHAR && odbc_db_is_microsoft() && odbc_db_version_int() >= 0x08000000u) {
-			sql_type = SQL_WLONGVARCHAR;
-			continue;
-		}
-
-		if (type != SQL_C_CHAR)
-			break;
-		sql_type = SQL_LONGVARCHAR;
-		type = SQL_C_WCHAR;
-		lc = sizeof(SQLWCHAR);
 	}
 
 	/* update row setting binary field */
@@ -136,21 +193,7 @@ Test(int direct)
 	CHKFreeStmt(SQL_RESET_PARAMS, "S");
 
 	/* check inserts ... there should be all equal rows */
-	strcpy(sql, "IF EXISTS(SELECT * FROM #putdata WHERE CONVERT(VARBINARY(255),b) <> 0x");
-	/* append binary */
-	for (i = 0; i < 254; ++i)
-		sprintf(strchr(sql, 0), "%02x", buf[i]);
-	strcat(sql, " OR CONVERT(VARCHAR(255),c) <> '");
-	/* append string */
-	pp = strchr(sql, 0);
-	p = test_text;
-	do {
-		*pp++ = *p;
-		if (*p == '\'')
-			*pp++ = *p;
-	} while(*p++);
-	strcat(sql, "') SELECT 1");
-	odbc_check_no_row(sql);
+	check_inserts(buf);
 
 	odbc_command("DELETE FROM #putdata");
 

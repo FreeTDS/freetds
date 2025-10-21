@@ -529,6 +529,15 @@ odbc_sql2tds(TDS_STMT * stmt, const struct _drecord *drec_ixd, const struct _dre
 		return SQL_SUCCESS;
 	}
 
+	/*
+	 * Data from SQLPutData is stored in client format and converted
+	 * while sending, so the buffer must hold the declared number of
+	 * characters as wide characters.
+	 */
+	if (need_data && sql_src_type == SQL_C_WCHAR && is_char_type(dest_type) && !is_blob_col(curcol)
+	    && curcol->column_size > 0 && curcol->column_size <= 0x7fffffff / (int) sizeof(SQLWCHAR))
+		curcol->column_size *= (int) sizeof(SQLWCHAR);
+
 	/* allocate given space */
 	if (!tds_alloc_param_data(curcol)) {
 		odbc_errs_add(&stmt->errs, "HY001", NULL);
