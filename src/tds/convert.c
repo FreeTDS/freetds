@@ -3494,10 +3494,10 @@ tds_datecrack(TDS_INT datetype, const void *di, TDSDATEREC * dr)
 		TDS_UINT8 bigdatetime = *((const TDS_BIGDATETIME*) di);
 		dms = bigdatetime % 1000000u * 10u;
 		bigdatetime /= 1000000u;
-		secs = bigdatetime % 60u;
-		bigdatetime /= 60u;
-		dt_time = bigdatetime % (24u*60u);
-		dt_days = (int) (bigdatetime / (24u*60u) - BIGDATETIME_BIAS);
+		dt_time = bigdatetime % 86400u;
+		dt_days = (int) (bigdatetime / 86400u) - BIGDATETIME_BIAS;
+		secs = dt_time % 60;
+		dt_time = dt_time / 60u;
 	} else {
 		return TDS_FAIL;
 	}
