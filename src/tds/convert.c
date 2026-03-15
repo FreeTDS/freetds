@@ -65,6 +65,7 @@ struct tds_time
 };
 
 static TDS_INT tds_convert_int(TDS_INT num, int desttype, CONV_RESULT * cr);
+static TDS_INT tds_convert_int8(const TDS_INT8 * src, int desttype, CONV_RESULT * cr);
 static TDS_INT tds_convert_uint8(const TDS_UINT8 * src, int desttype, CONV_RESULT * cr);
 static int string_to_datetime(const char *datestr, TDS_UINT len, int desttype, CONV_RESULT * cr);
 static bool is_dd_mon_yyyy(char *t);
@@ -406,57 +407,22 @@ tds_convert_char(const TDS_CHAR * src, TDS_UINT srclen, int desttype, CONV_RESUL
 		break;
 
 	case SYBSINT1:
-		if ((rc = string_to_int(src, src + srclen, &tds_i)) < 0)
-			return rc;
-		if (!IS_SINT1(tds_i))
-			return TDS_CONVERT_OVERFLOW;
-		cr->ti = (TDS_TINYINT) tds_i;
-		return sizeof(TDS_TINYINT);
-		break;
 	case SYBINT1:
 	case SYBUINT1:
-		if ((rc = string_to_int(src, src + srclen, &tds_i)) < 0)
-			return rc;
-		if (!IS_TINYINT(tds_i))
-			return TDS_CONVERT_OVERFLOW;
-		cr->ti = (TDS_TINYINT) tds_i;
-		return sizeof(TDS_TINYINT);
-		break;
 	case SYBINT2:
-		if ((rc = string_to_int(src, src + srclen, &tds_i)) < 0)
-			return rc;
-		if (!IS_SMALLINT(tds_i))
-			return TDS_CONVERT_OVERFLOW;
-		cr->si = (TDS_SMALLINT) tds_i;
-		return sizeof(TDS_SMALLINT);
-		break;
 	case SYBUINT2:
-		if ((rc = string_to_int(src, src + srclen, &tds_i)) < 0)
-			return rc;
-		if (!IS_USMALLINT(tds_i))
-			return TDS_CONVERT_OVERFLOW;
-		cr->usi = (TDS_USMALLINT) tds_i;
-		return sizeof(TDS_USMALLINT);
-		break;
 	case SYBINT4:
+	case SYBBIT:
+	case SYBBITN:
 		if ((rc = string_to_int(src, src + srclen, &tds_i)) < 0)
 			return rc;
-		cr->i = tds_i;
-		return sizeof(TDS_INT);
+		return tds_convert_int(tds_i, desttype, cr);
 		break;
 	case SYBUINT4:
-		if ((rc = string_to_int8(src, src + srclen, &tds_i8)) < 0)
-			return rc;
-		if (!INT_IS_UINT(tds_i8))
-			return TDS_CONVERT_OVERFLOW;
-		cr->ui = (TDS_UINT) tds_i8;
-		return sizeof(TDS_UINT);
-		break;
 	case SYBINT8:
 		if ((rc = string_to_int8(src, src + srclen, &tds_i8)) < 0)
 			return rc;
-		cr->bi = tds_i8;
-		return sizeof(TDS_INT8);
+		return tds_convert_int8(&tds_i8, desttype, cr);
 		break;
 	case SYBUINT8:
 		if ((rc = string_to_uint8(src, src + srclen, &tds_ui8)) < 0)
@@ -467,13 +433,6 @@ tds_convert_char(const TDS_CHAR * src, TDS_UINT srclen, int desttype, CONV_RESUL
 	case SYBFLT8:
 	case SYBREAL:
 		return string_to_float(src, srclen, desttype, cr);
-		break;
-	case SYBBIT:
-	case SYBBITN:
-		if ((rc = string_to_int(src, src + srclen, &tds_i)) < 0)
-			return rc;
-		cr->ti = tds_i ? 1 : 0;
-		return sizeof(TDS_TINYINT);
 		break;
 	case SYBMONEY:
 	case SYBMONEY4:
