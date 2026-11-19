@@ -95,3 +95,7 @@
 /trigger_count
 /moreresults_error
 /data_at_exec
+/dae_integer
+/dae_multiple_params
+/dae_reexecute
+/dae_reset_params

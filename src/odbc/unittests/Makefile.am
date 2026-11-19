@@ -91,6 +91,10 @@ TESTS =	\
 	trigger_count$(EXEEXT) \
 	moreresults_error$(EXEEXT) \
 	data_at_exec$(EXEEXT) \
+	dae_integer$(EXEEXT) \
+	dae_multiple_params$(EXEEXT) \
+	dae_reexecute$(EXEEXT) \
+	dae_reset_params$(EXEEXT) \
 	$(NULL)
 
 check_PROGRAMS	=	$(TESTS)
@@ -189,6 +193,10 @@ offset_ptr_SOURCES = offset_ptr.c
 trigger_count_SOURCES = trigger_count.c
 moreresults_error_SOURCES = moreresults_error.c
 data_at_exec_SOURCES = data_at_exec.c
+dae_integer_SOURCES = dae_integer.c
+dae_multiple_params_SOURCES = dae_multiple_params.c
+dae_reexecute_SOURCES = dae_reexecute.c
+dae_reset_params_SOURCES = dae_reset_params.c
 
 noinst_LIBRARIES = libcommon.a
 libcommon_a_SOURCES = common.c common.h c2string.c parser.c parser.h \
