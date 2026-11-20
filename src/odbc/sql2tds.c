@@ -271,24 +271,22 @@ static ODBC_DAE_MODE
 odbc_get_dae_mode(SQLSMALLINT source_c_type, TDS_SERVER_TYPE destination_tds_type)
 {
 	/*
-	 * Preserve only the existing source representations that the
-	 * variable-length DAE path already knows how to process.
+	 * Preserve source representations supported by the existing
+	 * variable-length DAE path. All other supported pairs retain their
+	 * source representation until SQLParamData finalizes the parameter.
 	 */
-	switch (source_c_type) {
-	case SQL_C_CHAR:
-	case SQL_C_WCHAR:
-	case SQL_C_BINARY:
-		if (is_char_type(destination_tds_type)
-				|| is_binary_type(destination_tds_type))
-			return ODBC_DAE_STREAM_CONVERT;
-		break;
-	}
+	if ((source_c_type == SQL_C_CHAR || source_c_type == SQL_C_WCHAR)
+			&& is_char_type(destination_tds_type))
+		return ODBC_DAE_STREAM_CONVERT;
+
+	if (source_c_type == SQL_C_BINARY
+			&& (is_binary_type(destination_tds_type)
+				|| is_char_type(destination_tds_type)))
+		return ODBC_DAE_STREAM_CONVERT;
 
 	/*
-	 * Every other supported pair requires whole-value conversion.
-	 * This includes native fixed values. Buffering them is slightly
-	 * less efficient but guarantees that the shared conversion path
-	 * handles the representation correctly.
+	 * Remaining supported conversions require the complete source
+	 * representation before conversion.
 	 */
 	return ODBC_DAE_BUFFER_CONVERT;
 }
