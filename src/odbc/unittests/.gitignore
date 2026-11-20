@@ -95,3 +95,6 @@
 /trigger_count
 /moreresults_error
 /data_at_exec
+/dae_null
+/dae_struct_conversions
+/dae_wchar_integer
