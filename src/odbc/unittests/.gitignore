@@ -95,3 +95,8 @@
 /trigger_count
 /moreresults_error
 /data_at_exec
+/dae_empty_integer
+/dae_hex_binary
+/dae_invalid_numeric
+/dae_varbinary
+/dae_wvarchar
