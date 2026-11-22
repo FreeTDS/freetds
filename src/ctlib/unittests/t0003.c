@@ -13,6 +13,7 @@ TEST_MAIN()
 	CS_RETCODE results_ret;
 	CS_INT result_type;
 	CS_INT num_cols;
+	CS_INT tds_version;
 
 	CS_DATAFMT datafmt;
 	CS_INT datalength;
@@ -38,7 +39,12 @@ TEST_MAIN()
 	}
 	check_call(try_ctlogin, (&ctx, &conn, &cmd, verbose));
 
-	check_call(run_command, (cmd, "CREATE TABLE #test_table (id int, name text)"));
+	check_call(ct_con_props, (conn, CS_GET, CS_TDS_VERSION,
+			&tds_version, CS_UNUSED, NULL));
+
+	sprintf(large_sql, "CREATE TABLE #test_table (id int, name text%s)",
+		test_text_collate(tds_version >= CS_TDS_70, "TEXT"));
+	check_call(run_command, (cmd, large_sql));
 /*
 	check_call(run_command, (cmd, "INSERT #test_table (id, name) VALUES (1, 'name1')"));
 */

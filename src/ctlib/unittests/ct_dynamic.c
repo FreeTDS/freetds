@@ -64,7 +64,7 @@ consume_results(CS_COMMAND *command, const char *what)
  * of NULL and not NULL values, then check what got stored.
  */
 static void
-test_blob_param(const char *sql_type, CS_INT param_type)
+test_blob_param(const char *sql_type, CS_INT param_type, bool mssql)
 {
 	enum
 	{ NUM_ROWS = 4 };
@@ -86,7 +86,8 @@ test_blob_param(const char *sql_type, CS_INT param_type)
 	memset(data, 'x', BIG_SIZE);
 
 	run_command(cmd, "IF OBJECT_ID('tempdb..#ct_dynamic_blob') IS NOT NULL DROP TABLE #ct_dynamic_blob");
-	sprintf(sql, "CREATE TABLE #ct_dynamic_blob (id INT NOT NULL, t %s NULL)", sql_type);
+	sprintf(sql, "CREATE TABLE #ct_dynamic_blob (id INT NOT NULL, t %s%s NULL)", sql_type,
+		test_text_collate(mssql, sql_type));
 	check_call(run_command, (cmd, sql));
 
 	check_call(ct_dynamic, (cmd, CS_PREPARE, "blob", CS_NULLTERM,
@@ -475,14 +476,14 @@ TEST_MAIN()
 		test_blobs = false;
 #endif
 	if (test_blobs) {
-		test_blob_param("TEXT", CS_TEXT_TYPE);
-		test_blob_param("IMAGE", CS_IMAGE_TYPE);
+		test_blob_param("TEXT", CS_TEXT_TYPE, tds_version >= CS_TDS_70);
+		test_blob_param("IMAGE", CS_IMAGE_TYPE, tds_version >= CS_TDS_70);
 		/*
 		 * Sybase only. Use text, CS_UNITEXT_TYPE data are client charset
 		 * for FreeTDS but UTF-16 for SAP library.
 		 */
 		if (tds_version == CS_TDS_50)
-			test_blob_param("UNITEXT", CS_TEXT_TYPE);
+			test_blob_param("UNITEXT", CS_TEXT_TYPE, false);
 	}
 
 	check_call(ct_dynamic, (cmd2, CS_EXECUTE, "age", CS_NULLTERM, NULL, CS_UNUSED));
