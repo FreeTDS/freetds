@@ -91,6 +91,12 @@ Test(int direct)
 	int type;
 	const test_char_type *t;
 
+	/* create table to hold data */
+	odbc_command_with_result(odbc_stmt, "DROP TABLE #putdata");
+	odbc_command(odbc_db_is_microsoft()
+		? "CREATE TABLE #putdata (c TEXT COLLATE database_default NULL, b IMAGE NULL)"
+		: "CREATE TABLE #putdata (c TEXT NULL, b IMAGE NULL)");
+
 	for (t = test_char_types; t->lc; ++t) {
 		int lc = t->lc;
 		int sql_type = t->sql_type;
