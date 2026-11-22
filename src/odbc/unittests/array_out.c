@@ -126,7 +126,8 @@ TEST_MAIN()
 
 	odbc_connect();
 
-	odbc_command("CREATE TABLE #odbc_test(i INT, t TEXT)");
+	odbc_command(odbc_buf_asprintf(&odbc_buf, "CREATE TABLE #odbc_test(i INT, t TEXT%s)",
+		test_text_collate(odbc_db_is_microsoft(), "TEXT")));
 	for (i = 0; i < 10; ++i) {
 		char buf[128];
 

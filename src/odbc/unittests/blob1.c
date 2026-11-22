@@ -238,7 +238,7 @@ TEST_MAIN()
 	int key;
 	SQLLEN vind0;
 	int cnt = 2, wide;
-	char sql[256];
+	char sql[512];
 	test_info *t = NULL;
 
 	odbc_connect();
@@ -258,7 +258,8 @@ TEST_MAIN()
 
 	strcpy(sql, "CREATE TABLE #tt(k INT");
 	for (t = test_infos; t < test_infos+num_tests; ++t)
-		sprintf(strchr(sql, 0), ",f%u %s", t->num, t->db_type);
+		sprintf(strchr(sql, 0), ",f%u %s%s", t->num, t->db_type,
+			test_text_collate(odbc_db_is_microsoft(), t->db_type));
 	strcat(sql, ",v INT)");
 	odbc_command(sql);
 

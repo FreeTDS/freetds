@@ -177,6 +177,8 @@ TestInput(SQLSMALLINT out_c_type, const char *type, SQLSMALLINT out_sql_type, co
 	/* create a table with a column of that type */
 	odbc_reset_statement();
 	collate = split_collate(&odbc_buf, &param_type);
+	if (!collate[0])
+		collate = test_text_collate(odbc_db_is_microsoft(), param_type);
 	sprintf(sbuf, "CREATE TABLE #tmp_insert (col %s%s)", param_type, collate);
 	odbc_command(sbuf);
 
@@ -251,7 +253,8 @@ NullInput(SQLSMALLINT out_c_type, SQLSMALLINT out_sql_type, const char *param_ty
 
 	/* create a table with a column of that type */
 	odbc_reset_statement();
-	sprintf(sbuf, "CREATE TABLE #tmp_insert (col %s NULL)", param_type);
+	sprintf(sbuf, "CREATE TABLE #tmp_insert (col %s%s NULL)", param_type,
+		test_text_collate(odbc_db_is_microsoft(), param_type));
 	odbc_command(sbuf);
 
 	if (use_cursors) {

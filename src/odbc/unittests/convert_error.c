@@ -33,7 +33,8 @@ TEST_MAIN()
 {
 	odbc_connect();
 
-	odbc_command("create table #test_output (id int, msg text)");
+	odbc_command(odbc_buf_asprintf(&odbc_buf, "create table #test_output (id int, msg text%s)",
+		test_text_collate(odbc_db_is_microsoft(), "TEXT")));
 
 	Test("?", SQL_INTEGER, "?", SQL_LONGVARCHAR);
 	Test("123", SQL_INTEGER, "?", SQL_LONGVARCHAR);

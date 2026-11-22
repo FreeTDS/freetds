@@ -34,6 +34,7 @@ static char sql[1024];
 typedef struct test_char_type
 {
 	int type, lc, sql_type;
+	/* table to create, %s is replaced by TEXT collation */
 	const char *sql;
 } test_char_type;
 
@@ -43,7 +44,7 @@ static const test_char_type test_char_types[] = {
 	{SQL_C_WCHAR, sizeof(SQLWCHAR), SQL_VARCHAR, NULL},
 	{SQL_C_WCHAR, sizeof(SQLWCHAR), SQL_WVARCHAR, NULL},
 	{SQL_C_CHAR, 1, SQL_CHAR, NULL},
-	{SQL_C_CHAR, 1, SQL_LONGVARCHAR, "CREATE TABLE #putdata (c TEXT NULL, b IMAGE NULL)"},
+	{SQL_C_CHAR, 1, SQL_LONGVARCHAR, "CREATE TABLE #putdata (c TEXT%s NULL, b IMAGE NULL)"},
 	{SQL_C_CHAR, 1, SQL_WLONGVARCHAR, NULL},
 	{SQL_C_WCHAR, sizeof(SQLWCHAR), SQL_LONGVARCHAR, NULL},
 	{SQL_C_WCHAR, sizeof(SQLWCHAR), SQL_WLONGVARCHAR, NULL},
@@ -101,7 +102,7 @@ Test(int direct)
 			if (t != test_char_types)
 				check_inserts(NULL);
 			odbc_command_with_result(odbc_stmt, "DROP TABLE #putdata");
-			odbc_command(t->sql);
+			odbc_command(odbc_buf_asprintf(&odbc_buf, t->sql, test_text_collate(odbc_db_is_microsoft(), "TEXT")));
 		}
 
 		if (!server_type_available(sql_type))
