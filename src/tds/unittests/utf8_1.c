@@ -72,7 +72,7 @@ test(const char *type, const char *test_name)
 	TDS_INT result_type;
 	int done_flags;
 
-	sprintf(buf, "CREATE TABLE #tmp (i INT, t %s)", type);
+	sprintf(buf, "CREATE TABLE #tmp (i INT, t %s%s)", type, test_text_collate(TDS_IS_MSSQL(tds), type));
 	query(buf);
 
 	/* insert all test strings in table */

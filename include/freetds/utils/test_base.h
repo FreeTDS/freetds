@@ -68,6 +68,17 @@ extern COMMON_PWD common_pwd;
 
 #define DEFAULT_PWD_PATH "../../../PWD"
 
+#define OLD_COLLATE " COLLATE database_default"
+
+/*
+ * Return the collation clause (OLD_COLLATE or an empty string) to append
+ * to a column of the given type so that legacy TEXT/NTEXT temporary columns
+ * do not inherit an unsupported (_UTF8) tempdb collation.
+ * mssql tells whether the server is Microsoft SQL Server (Sybase does not
+ * support the COLLATE clause).
+ */
+const char *test_text_collate(bool mssql, const char *type);
+
 /*
  * Both return the path used (favoring $TDSPWDFILE in the absence of
  * tried_env) on success or NULL on failure (silently in the case of

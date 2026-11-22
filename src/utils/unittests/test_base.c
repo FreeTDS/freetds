@@ -144,3 +144,11 @@ try_read_login_info_base(COMMON_PWD *common_pwd, const char *default_path)
 	common_pwd->initialized = true;
 	return path;
 }
+
+const char *
+test_text_collate(bool mssql, const char *type)
+{
+	if (mssql && (strcmp(type, "TEXT") == 0 || strcmp(type, "NTEXT") == 0))
+		return OLD_COLLATE;
+	return "";
+}

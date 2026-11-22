@@ -62,7 +62,7 @@ test0(const char *type, ...)
 	} data[10];
 	int num_data = 0, i_row;
 
-	sprintf(buf, "CREATE TABLE #tmp(a %s)", type);
+	sprintf(buf, "CREATE TABLE #tmp(a %s%s)", type, test_text_collate(TDS_IS_MSSQL(tds), type));
 	exec_query(buf);
 
         va_start(ap, type);
