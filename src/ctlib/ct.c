@@ -898,6 +898,12 @@ ct_connect(CS_CONNECTION * con, CS_CHAR * servername, CS_INT snamelen)
 			goto Cleanup;
 		if (!tds_dstr_copy(&login->server_host_name, con->server_addr))
 			goto Cleanup;
+		if (servername) {
+			CS_INT len = _ct_get_string_length(servername, snamelen);
+
+			if (len > 0 && !tds_dstr_copyn(&login->server_name, servername, len))
+				goto Cleanup;
+		}
 	}
 
 	/* Timeouts ... */
