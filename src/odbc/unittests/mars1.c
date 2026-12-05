@@ -99,8 +99,9 @@ TEST_MAIN()
 	 * iteration of the insert if and only if it was a parameterized insert. So we need
 	 * to test both parameterized and non-parameterized inserts.
 	 */
-	SQLBindParameter(stmt2, 1, SQL_PARAM_INPUT, SQL_C_SLONG, SQL_INTEGER, 0, 0, &bind1, 0, NULL);
-	SQLBindParameter(stmt2, 2, SQL_PARAM_INPUT, SQL_C_CHAR, SQL_CHAR, 0, 0, &bind2, 20, NULL);
+	SET_STMT(stmt2);
+	CHKBindParameter(1, SQL_PARAM_INPUT, SQL_C_SLONG, SQL_INTEGER, 0, 0, &bind1, 0, NULL, "S");
+	CHKBindParameter(2, SQL_PARAM_INPUT, SQL_C_CHAR, SQL_CHAR, 20, 0, &bind2, 20, NULL, "S");
 
 	for (i = 1; i <= n_iterations; ++i) {
 		SET_STMT(stmt2);

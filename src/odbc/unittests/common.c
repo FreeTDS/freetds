@@ -383,6 +383,7 @@ odbc_tds_version_long(void)
 	ODBC_BUF *odbc_buf = NULL;
 
 	/* statement must be in a consistent state to do the check */
+	SQLFreeStmt(odbc_stmt, SQL_CLOSE);
 	CHKExecDirect(T("select 1"), SQL_NTS, "S");
 	odbc_reset_statement();
 
