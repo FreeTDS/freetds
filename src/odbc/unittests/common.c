@@ -844,7 +844,7 @@ mark_fd(int fd)
 }
 
 #ifdef _WIN32
-#define FOR_ALL_SOCKETS(i) for (i = 4; i <= (4096*4); i += 4)
+#define FOR_ALL_SOCKETS(i) for (i = 4; i < NUM_FDS; i += 4)
 #else
 #define FOR_ALL_SOCKETS(i) for (i = 3; i < 1024; ++i)
 #endif
@@ -853,6 +853,17 @@ void
 odbc_mark_sockets_opened(void)
 {
 	int i;
+	static bool socket_initialized = false;
+
+	/*
+	 * On Windows socket functions fail before WSAStartup() and the
+	 * driver could not have called it yet, so sockets already opened
+	 * (for instance inherited ones) would not be marked.
+	 */
+	if (!socket_initialized) {
+		tds_socket_init();
+		socket_initialized = true;
+	}
 
 	memset(fd_bitmask, 0, sizeof(fd_bitmask));
 	FOR_ALL_SOCKETS(i) {
@@ -933,7 +944,7 @@ odbc_find_last_socket(void)
 			    || found[n].local_port != info->remote_port)
 				continue;
 			--num_found;
-			memmove(found+n, found+n+1, num_found-n-1);
+			memmove(found+n, found+n+1, (num_found-n-1) * sizeof(found[0]));
 			--num_found;
 			break;
 		}
