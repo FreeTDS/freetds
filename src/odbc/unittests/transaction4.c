@@ -78,7 +78,9 @@ TEST_MAIN()
 
 	/* the error should be written in the connection, not in the statement */
 	ReadErrorConn();
-	if (strcmp(odbc_sqlstate, "08S01") != 0 || strstr(odbc_err, "Write to the server") == NULL) {
+	/* accept FreeTDS or MS driver message */
+	if (strcmp(odbc_sqlstate, "08S01") != 0
+	    || (strstr(odbc_err, "Write to the server") == NULL && strstr(odbc_err, "TCP Provider") == NULL)) {
 		odbc_disconnect();
 		fprintf(stderr, "Unexpected error message %s %s\n", odbc_sqlstate, odbc_err);
 		return 1;
