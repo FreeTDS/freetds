@@ -134,6 +134,16 @@ query_test(int flags, SQLRETURN expected, const char *expected_status)
 	}
 	status[i] = 0;
 
+	/* sets not processed must be marked as unused */
+	if (!(flags & FLAG_NO_STAT)) {
+		for (; i < ARRAY_SIZE; ++i) {
+			if (statuses[i] != SQL_PARAM_UNUSED) {
+				fprintf(stderr, "Invalid status %d for not processed set %d\n", statuses[i], i);
+				failure = 1;
+			}
+		}
+	}
+
 	if (ret != expected || strcmp(expected_status, status) != 0) {
 		fprintf(stderr, "Invalid result: got %d \"%s\" expected %d \"%s\" processed %d\n",
 			ret, status, expected, expected_status, (int) processed);
@@ -200,6 +210,14 @@ TEST_MAIN()
 		/* Sybase test for conversions before executing */
 		test_query = T("INSERT INTO #tmp1 (id, value) VALUES (?/8, ?)");
 		query_test(0, SQL_SUCCESS, "VVVVVVVVVV");
+
+		/*
+		 * Sybase aborts the whole batch at the first error, sets after
+		 * the failing one are not executed
+		 */
+		test_query = T("INSERT INTO #tmp1 (id, value) VALUES (900-?, ?)");
+		query_test(0, SQL_SUCCESS_WITH_INFO, "!");
+		query_test(FLAG_PREPARE, SQL_SUCCESS_WITH_INFO, "!");
 	}
 
 	/* TODO record binding, array fetch, sqlputdata */
