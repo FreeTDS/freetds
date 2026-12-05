@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.10)
 
-project(FreeTDS)
+project(FreeTDS LANGUAGES C)
 
 option(WITH_OPENSSL        "Link in OpenSSL if found" ON)
 option(ENABLE_ODBC_WIDE    "Enable ODBC wide character support" ON)
