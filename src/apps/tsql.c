@@ -947,8 +947,11 @@ main(int argc, char **argv)
 		if ((cmd = strtok(s2, " \t")) == NULL)
 			cmd = "";
 
-		if (!strcasecmp(cmd, "exit") || !strcasecmp(cmd, "quit") || !strcasecmp(cmd, "bye"))
+		if (!strcasecmp(cmd, "exit") || !strcasecmp(cmd, "quit") || !strcasecmp(cmd, "bye")) {
+			free(s);
+			free(s2);
 			break;
+		}
 		if (!strcasecmp(cmd, "version")) {
 			tds_version(tds->conn, mybuf);
 			printf("using TDS version %s\n", mybuf);
