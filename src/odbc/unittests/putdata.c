@@ -38,7 +38,7 @@ Test(int direct)
 	type = SQL_C_CHAR;
 	lc = 1;
 	for (;;) {
-		CHKBindParameter(1, SQL_PARAM_INPUT, type, sql_type, 0, 0, (SQLPOINTER) 123, 0, &ind, "S");
+		CHKBindParameter(1, SQL_PARAM_INPUT, type, sql_type, len, 0, (SQLPOINTER) 123, 0, &ind, "S");
 		/* length required */
 		ind = SQL_LEN_DATA_AT_EXEC(len * lc);
 
@@ -104,7 +104,7 @@ Test(int direct)
 	 * test for binary 
 	 */
 
-	CHKBindParameter(1, SQL_PARAM_INPUT, SQL_C_BINARY, SQL_LONGVARBINARY, 0, 0, (SQLPOINTER) 4567, 0, &ind, "S");
+	CHKBindParameter(1, SQL_PARAM_INPUT, SQL_C_BINARY, SQL_LONGVARBINARY, 254, 0, (SQLPOINTER) 4567, 0, &ind, "S");
 	ind = SQL_LEN_DATA_AT_EXEC(254);
 
 	CHKPrepare(T("UPDATE #putdata SET b = ?"), SQL_NTS, "S");
@@ -160,7 +160,7 @@ Test(int direct)
 		if (!direct)
 			CHKPrepare(T("INSERT INTO #putdata(c) VALUES(?)"), SQL_NTS, "S");
 
-		CHKBindParameter(1, SQL_PARAM_INPUT, type, SQL_LONGVARCHAR, 0, 0, (PTR) 2, 0, &ind, "S");
+		CHKBindParameter(1, SQL_PARAM_INPUT, type, SQL_LONGVARCHAR, 10, 0, (PTR) 2, 0, &ind, "S");
 
 		ind = SQL_LEN_DATA_AT_EXEC(0);
 
