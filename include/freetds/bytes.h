@@ -207,9 +207,11 @@ typedef union TDS_PACKED
 /* these platform support unaligned fetch/store */
 /* map unaligned macro to aligned ones */
 # if defined(__i386__) || defined(__amd64__) || defined(__CRIS__) ||\
+   defined(__i386) || defined(__amd64) ||\
    defined(__powerpc__) || defined(__powerpc64__) || defined(__ppc__) || defined(__ppc64__) ||\
    defined(__s390__) || defined(__s390x__) || defined(__m68k__) ||\
-   (defined(_MSC_VER) && (defined(_M_AMD64) || defined(_M_IX86) || defined(_M_X64))) ||\
+   (defined(_MSC_VER) && (defined(_M_AMD64) || defined(_M_IX86) || defined(_M_X64) || defined(_M_ARM64))) ||\
+   defined(__riscv_misaligned_fast) ||\
    defined(__ARM_FEATURE_UNALIGNED) ||\
    defined(__ARM_ARCH_7__) || defined(__ARM_ARCH_8__) ||\
    (defined(_M_ARM) && (_M_ARM >= 7))
