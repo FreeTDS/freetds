@@ -279,7 +279,7 @@ odbc_convert_to_binary(TDSCOLUMN *curcol, int srctype, TDS_CHAR * src, TDS_UINT 
 static SQLLEN
 odbc_tds2sql(TDS_STMT * stmt, TDSCOLUMN *curcol, int srctype, TDS_CHAR * src, TDS_UINT srclen,
 	     int desttype, TDS_CHAR * dest, SQLULEN destlen,
-	     const struct _drecord *drec_ixd)
+	     const struct _drecord *drec_axd)
 {
 	TDS_INT nDestSybType;
 	TDS_INT nRetVal = TDS_CONVERT_FAIL;
@@ -321,12 +321,14 @@ odbc_tds2sql(TDS_STMT * stmt, TDSCOLUMN *curcol, int srctype, TDS_CHAR * src, TD
 			return odbc_convert_to_binary(curcol, srctype, src, srclen, dest, destlen);
 		}
 	} else if (is_numeric_type(nDestSybType)) {
-		/* TODO use descriptor information (APD) ?? However APD can contain SQL_C_DEFAULT... */
-		if (drec_ixd)
-			ores.n.precision = (unsigned char) drec_ixd->sql_desc_precision;
-		else
-			ores.n.precision = 38;
+		/* precision and scale are taken from application descriptor (ARD/APD) */
+		ores.n.precision = 38;
 		ores.n.scale = 0;
+		if (drec_axd && drec_axd->sql_desc_precision >= 1 && drec_axd->sql_desc_precision <= 38) {
+			ores.n.precision = (unsigned char) drec_axd->sql_desc_precision;
+			if (drec_axd->sql_desc_scale >= 0 && drec_axd->sql_desc_scale <= drec_axd->sql_desc_precision)
+				ores.n.scale = (unsigned char) drec_axd->sql_desc_scale;
+		}
 	}
 
 	if (is_char_type(srctype)) {
@@ -620,7 +622,7 @@ normal_conversion:
 }
 
 SQLLEN odbc_tds2sql_col(TDS_STMT * stmt, TDSCOLUMN *curcol, int desttype, TDS_CHAR * dest, SQLULEN destlen,
-			const struct _drecord *drec_ixd)
+			const struct _drecord *drec_axd)
 {
 	int srctype = tds_get_conversion_type(curcol->on_server.column_type, curcol->on_server.column_size);
 	TDS_CHAR *src = (TDS_CHAR *) curcol->column_data;
@@ -639,7 +641,7 @@ SQLLEN odbc_tds2sql_col(TDS_STMT * stmt, TDSCOLUMN *curcol, int desttype, TDS_CH
 		src += curcol->column_text_sqlgetdatapos;
 		srclen -= curcol->column_text_sqlgetdatapos;
 	}
-	return odbc_tds2sql(stmt, curcol, srctype, src, srclen, desttype, dest, destlen, drec_ixd);
+	return odbc_tds2sql(stmt, curcol, srctype, src, srclen, desttype, dest, destlen, drec_axd);
 }
 
 SQLLEN odbc_tds2sql_int4(TDS_STMT * stmt, TDS_INT *src, int desttype, TDS_CHAR * dest, SQLULEN destlen)

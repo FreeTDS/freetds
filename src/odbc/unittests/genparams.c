@@ -19,6 +19,7 @@
  */
 
 static char precision = 18;
+static SQLSMALLINT apd_precision = 0, apd_scale = 0;
 static char exec_direct = 0;
 static char prepare_before = 0;
 static char use_cursors = 0;
@@ -35,6 +36,22 @@ split_collate(ODBC_BUF** buf, const char **type)
 		*type = odbc_buf_asprintf(buf, "%.*s", (int) (p - *type), *type);
 	}
 	return collate;
+}
+
+/* set precision and scale of numeric in APD, if requested */
+static void
+set_apd_numeric(SQLPOINTER data_ptr)
+{
+	SQLHDESC desc;
+
+	if (!apd_precision)
+		return;
+
+	CHKGetStmtAttr(SQL_ATTR_APP_PARAM_DESC, &desc, sizeof(desc), NULL, "S");
+	CHKSetDescField(desc, 1, SQL_DESC_PRECISION, TDS_INT2PTR(apd_precision), 0, "S");
+	CHKSetDescField(desc, 1, SQL_DESC_SCALE, TDS_INT2PTR(apd_scale), 0, "S");
+	/* setting data pointer force a consistency check */
+	CHKSetDescField(desc, 1, SQL_DESC_DATA_PTR, data_ptr, 0, "S");
 }
 
 static int
@@ -69,6 +86,7 @@ TestOutput(const char *type, const char *value_to_convert, SQLSMALLINT out_c_typ
 	if (exec_direct) {
 		CHKBindParameter(1, SQL_PARAM_OUTPUT, out_c_type, out_sql_type, precision, 0, out_buf,
 			     sizeof(out_buf), &out_len, "S");
+		set_apd_numeric(out_buf);
 
 		/* call store procedure */
 		CHKExecDirect(T("{call spTestProc(?)}"), SQL_NTS, "S");
@@ -78,6 +96,7 @@ TestOutput(const char *type, const char *value_to_convert, SQLSMALLINT out_c_typ
 
 		CHKBindParameter(1, SQL_PARAM_OUTPUT, out_c_type, out_sql_type, precision, 0, out_buf,
 			     sizeof(out_buf), &out_len, "S");
+		set_apd_numeric(out_buf);
 
 		if (!prepare_before)
 			CHKPrepare(T("{call spTestProc(?)}"), SQL_NTS, "S");
@@ -330,12 +349,24 @@ AllTests(void)
 		NullInput(SQL_C_BIT, SQL_BIT, "BIT");
 	NullInput(SQL_C_DOUBLE, SQL_DOUBLE, "MONEY");
 
-	/* FIXME why should return 38 0 as precision and scale ?? correct ?? */
+	/*
+	 * Precision and scale of SQL_NUMERIC_STRUCT are taken from APD,
+	 * SQLBindParameter set them to the default (38 and 0), not to
+	 * column size and decimal digits.
+	 */
 	precision = 18;
-	TestOutput("NUMERIC(18,2)", "123", SQL_C_NUMERIC, SQL_NUMERIC, "18 0 1 7B");
-	TestOutput("DECIMAL(18,2)", "123", SQL_C_NUMERIC, SQL_DECIMAL, "18 0 1 7B");
+	TestOutput("NUMERIC(18,2)", "123", SQL_C_NUMERIC, SQL_NUMERIC, "38 0 1 7B");
+	TestOutput("DECIMAL(18,2)", "123", SQL_C_NUMERIC, SQL_DECIMAL, "38 0 1 7B");
 	precision = 38;
 	TestOutput("NUMERIC(18,2)", "123", SQL_C_NUMERIC, SQL_NUMERIC, "38 0 1 7B");
+	/* set precision and scale in APD */
+	precision = 18;
+	apd_precision = 18;
+	apd_scale = 2;
+	TestOutput("NUMERIC(18,2)", "123", SQL_C_NUMERIC, SQL_NUMERIC, "18 2 1 300C");
+	apd_precision = 0;
+	apd_scale = 0;
+	precision = 38;
 	TestInput(SQL_C_LONG, "INTEGER", SQL_VARCHAR, "VARCHAR(20)", "12345");
 	TestInput(SQL_C_LONG, "INTEGER", SQL_LONGVARCHAR, "TEXT", "12345");
 	/*
