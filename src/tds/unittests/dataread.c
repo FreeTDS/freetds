@@ -61,8 +61,10 @@ test0(const char *type, ...)
 		const char *result;
 	} data[10];
 	int num_data = 0, i_row;
+	const char *collate;
 
-	sprintf(buf, "CREATE TABLE #tmp(a %s%s)", type, test_text_collate(TDS_IS_MSSQL(tds), type));
+	collate = test_text_collate(TDS_IS_MSSQL(tds), type);
+	sprintf(buf, "CREATE TABLE #tmp(a %s%s)", type, collate);
 	exec_query(buf);
 
         va_start(ap, type);
@@ -76,7 +78,8 @@ test0(const char *type, ...)
 			result = value;
 		data[num_data].value = value;
 		data[num_data].result = result;
-		sprintf(buf, "INSERT INTO #tmp VALUES(CONVERT(%s,'%s'))", type, value);
+		/* collate the literal too, the database collation can be UTF-8 */
+		sprintf(buf, "INSERT INTO #tmp VALUES(CONVERT(%s,'%s'%s))", type, value, collate);
 		exec_query(buf);
 		++num_data;
 	}

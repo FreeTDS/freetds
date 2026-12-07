@@ -68,7 +68,7 @@ extern COMMON_PWD common_pwd;
 
 #define DEFAULT_PWD_PATH "../../../PWD"
 
-#define OLD_COLLATE " COLLATE database_default"
+#define OLD_COLLATE " COLLATE SQL_Latin1_General_CP1_CI_AS"
 
 /*
  * Return the collation clause (OLD_COLLATE or an empty string) to append
