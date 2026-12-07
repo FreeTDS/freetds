@@ -412,9 +412,9 @@ tds_process_loginack(TDSSOCKET *tds, TDSRET *login_succeeded)
  * @tds
  */
 TDSRET
-tds_process_login_tokens(TDSSOCKET * tds)
+tds_process_login_tokens(TDSSOCKET *tds)
 {
-	TDSRET succeed = TDS_FAIL;
+	TDSRET succeed = TDS_FAIL, rc;
 	uint8_t marker;
 
 	CHECK_TDS_EXTRA(tds);
@@ -430,7 +430,11 @@ tds_process_login_tokens(TDSSOCKET * tds)
 			TDS_PROPAGATE(tds_process_loginack(tds, &succeed));
 			break;
 		default:
-			TDS_PROPAGATE(tds_process_default_tokens(tds, marker));
+			rc = tds_process_default_tokens(tds, marker);
+			if (TDS_FAILED(rc)) {
+				tds_set_state(tds, TDS_DEAD);
+				return rc;
+			}
 			break;
 		}
 		if (marker == TDS_DONE_TOKEN && IS_TDS50(tds->conn) && tds->conn->authentication) {
