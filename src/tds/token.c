@@ -1555,10 +1555,9 @@ tds_process_compute_result(TDSSOCKET *tds, const TDSCOMPUTELIST *computelist)
  * \param curcol column where to store information
  */
 static TDSRET
-tds7_get_data_info(TDSSOCKET * tds, TDSCOLUMN * curcol)
+tds7_get_data_info(TDSSOCKET *tds, TDSCOLUMN *curcol)
 {
 	CHECK_TDS_EXTRA(tds);
-	CHECK_COLUMN_EXTRA(curcol);
 
 	/*  User defined data type of the column */
 	curcol->column_usertype = IS_TDS72_PLUS(tds->conn) ? tds_get_int(tds) : tds_get_smallint(tds);
@@ -1687,12 +1686,11 @@ tds7_process_result(TDSSOCKET * tds)
  *        column)
  */
 static TDSRET
-tds_get_data_info(TDSSOCKET * tds, TDSCOLUMN * curcol, int is_param)
+tds_get_data_info(TDSSOCKET *tds, TDSCOLUMN *curcol, int is_param)
 {
 	CHECK_TDS_EXTRA(tds);
-	CHECK_COLUMN_EXTRA(curcol);
 
-	tdsdump_log(TDS_DBG_INFO1, "tds_get_data_info(%p, %p, %d)%s\n", tds, curcol, is_param, is_param? " [for parameter]" : "");
+	tdsdump_log(TDS_DBG_INFO1, "tds_get_data_info(%p, %p, %d)%s\n", tds, curcol, is_param, is_param ? " [for parameter]" : "");
 
 	tds_dstr_get(tds, &curcol->column_name, tds_get_byte(tds));
 

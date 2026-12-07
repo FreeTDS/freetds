@@ -468,8 +468,10 @@ tds_generic_get_info(TDSSOCKET *tds, TDSCOLUMN *col)
 	case 5:
 	case 4:
 		col->column_size = tds_get_int(tds);
-		if (col->column_size < 0)
+		if (col->column_size < 0) {
+			TDS_EXTRA_CHECK(col->column_size = 0);
 			return TDS_FAIL;
+		}
 		break;
 	case 2:
 		/* assure > 0 */
@@ -483,8 +485,10 @@ tds_generic_get_info(TDSSOCKET *tds, TDSCOLUMN *col)
 
 			col->column_varint_size = 8;
 		}
-		if (col->column_size < 0)
+		if (col->column_size < 0) {
+			TDS_EXTRA_CHECK(col->column_size = 0);
 			return TDS_FAIL;
+		}
 		break;
 	case 1:
 		col->column_size = tds_get_byte(tds);
@@ -1209,12 +1213,16 @@ tds_numeric_get_info(TDSSOCKET *tds, TDSCOLUMN *col)
 {
 	col->column_size = tds_get_byte(tds);
 	col->column_prec = tds_get_byte(tds);        /* precision */
-	col->column_scale = tds_get_byte(tds);       /* scale */
+	col->column_scale = tds_get_byte(tds);	/* scale */
 
 	/* check prec/scale, don't let server crash us */
-	if (col->column_prec < 1 || col->column_prec > MAXPRECISION
-	    || col->column_scale > col->column_prec)
+	if (col->column_prec < 1 || col->column_prec > MAXPRECISION || col->column_scale > col->column_prec) {
+		/* keep column consistent for extra checks */
+		TDS_EXTRA_CHECK(col->column_size = 0);
+		TDS_EXTRA_CHECK(col->column_prec = 1);
+		TDS_EXTRA_CHECK(col->column_scale = 0);
 		return TDS_FAIL;
+	}
 
 	return TDS_SUCCESS;
 }

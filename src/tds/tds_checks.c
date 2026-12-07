@@ -197,9 +197,6 @@ tds_check_column_extra(const TDSCOLUMN * column)
 	assert(column->column_scale <= column->column_prec);
 	assert(column->column_prec <= MAXPRECISION);
 
-	/* I don't like this that much... freddy77 */
-	if (column->column_type == 0)
-		return;
 	assert(column->funcs);
 	assert(column->column_type > 0);
 
@@ -280,17 +277,27 @@ tds_check_column_extra(const TDSCOLUMN * column)
 }
 
 void
-tds_check_resultinfo_extra(const TDSRESULTINFO * res_info)
+tds_check_resultinfo_extra(const TDSRESULTINFO *res_info)
 {
 	int i;
+	TDSCOLUMN *col;
 
 	assert(res_info);
 	assert(res_info->num_cols >= 0);
 	assert(res_info->ref_count > 0);
 	for (i = 0; i < res_info->num_cols; ++i) {
 		assert(res_info->columns);
-		tds_check_column_extra(res_info->columns[i]);
-		assert(res_info->columns[i]->column_data != NULL || res_info->row_size == 0);
+		col = res_info->columns[i];
+		assert(col->funcs != NULL);
+		if (col->column_type == 0)
+			break;
+		tds_check_column_extra(col);
+		assert(col->column_data != NULL || res_info->row_size == 0);
+	}
+	for (; i < res_info->num_cols; ++i) {
+		col = res_info->columns[i];
+		assert(col->funcs != NULL);
+		assert(col->column_type == 0);
 	}
 
 	assert(res_info->row_size >= 0);
