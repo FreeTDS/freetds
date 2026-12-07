@@ -2788,7 +2788,7 @@ tds_process_compute_names(TDSSOCKET * tds)
 
 	tdsdump_log(TDS_DBG_INFO1, "processing tds5 compute names. num_cols = %d\n", num_cols);
 
-	if ((tds->comp_info = tds_alloc_compute_results(tds, num_cols, 0)) == NULL)
+	if (tds_alloc_compute_results(tds, num_cols, 0) == NULL)
 		goto memory_error;
 
 	tdsdump_log(TDS_DBG_INFO1, "processing tds5 compute names. num_comp_info = %d\n", tds->num_comp_info);
@@ -2864,7 +2864,7 @@ tds7_process_compute_result(TDSSOCKET * tds)
 	by_cols = tds_get_byte(tds);
 	tdsdump_log(TDS_DBG_INFO1, "processing tds7 compute result. by_cols = %d\n", by_cols);
 
-	if ((tds->comp_info = tds_alloc_compute_results(tds, num_cols, by_cols)) == NULL)
+	if (tds_alloc_compute_results(tds, num_cols, by_cols) == NULL)
 		return TDS_FAIL;
 
 	tdsdump_log(TDS_DBG_INFO1, "processing tds7 compute result. num_comp_info = %d\n", tds->num_comp_info);
