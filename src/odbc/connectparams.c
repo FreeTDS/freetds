@@ -240,8 +240,8 @@ odbc_get_dsn_info(TDS_ERRS *errs, const char *DSN, TDSLOGIN * login)
 	if (myGetPrivateProfileString(DSN, odbc_param_Language, tmp) > 0)
 		tds_parse_conf_section(TDS_STR_LANGUAGE, tmp, login);
 
-	if (tds_dstr_isempty(&login->database)
-	    && myGetPrivateProfileString(DSN, odbc_param_Database, tmp) > 0)
+	/* DSN database overrides the one from freetds.conf */
+	if (myGetPrivateProfileString(DSN, odbc_param_Database, tmp) > 0)
 		if (!tds_dstr_copy(&login->database, tmp)) {
 			odbc_errs_add(errs, "HY001", NULL);
 			return false;
