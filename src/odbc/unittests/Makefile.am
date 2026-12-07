@@ -205,6 +205,6 @@ AM_LDFLAGS	=	$(INSTALL_FLAG)
 LDADD		=	libcommon.a ../../utils/unittests/libtds_test_base.a \
 			$(ODBC_LDFLAGS) ../../replacements/libreplacements.la \
 			$(NETWORK_LIBS) $(ODBCINST_LDFLAGS) $(LTLIBICONV)
-DISTCLEANFILES	=	odbc.ini odbcinst.ini
+DISTCLEANFILES	=	odbc.ini odbcinst.ini connect2.conf
 EXTRA_DIST	=	CMakeLists.txt
 
