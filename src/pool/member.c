@@ -71,10 +71,10 @@ pool_mbr_free_socket(TDSSOCKET *tds)
 
 /*
  * pool_mbr_login open a single pool login, to be call at init time or
- * to reconnect.
+ * to reconnect. Set member socket and remember its login database.
  */
-static TDSSOCKET *
-pool_mbr_login(const TDS_POOL * pool, int tds_version)
+static bool
+pool_mbr_login(const TDS_POOL *pool, TDS_POOL_MEMBER *pmbr, int tds_version)
 {
 	TDSCONTEXT *context;
 	TDSLOGIN *login;
@@ -85,7 +85,7 @@ pool_mbr_login(const TDS_POOL * pool, int tds_version)
 	login = tds_alloc_login(true);
 	if (!login) {
 		fprintf(stderr, "out of memory");
-		return NULL;
+		return false;
 	}
 	if (gethostname(hostname, MAXHOSTNAMELEN) < 0)
 		strlcpy(hostname, "tdspool", MAXHOSTNAMELEN);
@@ -98,28 +98,28 @@ pool_mbr_login(const TDS_POOL * pool, int tds_version)
 	    || !tds_set_client_charset(login, "iso_1")
 	    || !tds_set_language(login, "us_english")) {
 		tds_free_login(login);
-		return NULL;
+		return false;
 	}
 	if (tds_version > 0)
 		login->tds_version = tds_version;
 	if (pool->database && strlen(pool->database)) {
 		if (!tds_dstr_copy(&login->database, pool->database)) {
 			tds_free_login(login);
-			return NULL;
+			return false;
 		}
 	}
 	context = tds_alloc_context(NULL);
 	if (!context) {
 		fprintf(stderr, "Context cannot be null\n");
 		tds_free_login(login);
-		return NULL;
+		return false;
 	}
 	tds = tds_alloc_socket(context, 512);
 	if (!tds) {
 		fprintf(stderr, "tds cannot be null\n");
 		tds_free_context(context);
 		tds_free_login(login);
-		return NULL;
+		return false;
 	}
 	connection = tds_read_config_info(tds, login, context->locale);
 	tds_free_login(login);
@@ -128,7 +128,7 @@ pool_mbr_login(const TDS_POOL * pool, int tds_version)
 		tds_free_login(connection);
 		/* what to do? */
 		fprintf(stderr, "Could not open connection to server %s\n", pool->server);
-		return NULL;
+		return false;
 	}
 	tds_free_login(connection);
 
@@ -136,11 +136,19 @@ pool_mbr_login(const TDS_POOL * pool, int tds_version)
 		if (strcasecmp(tds->conn->env.database, pool->database) != 0) {
 			fprintf(stderr, "changing database failed\n");
 			pool_mbr_free_socket(tds);
-			return NULL;
+			return false;
 		}
 	}
 
-	return tds;
+	free(pmbr->login_database);
+	pmbr->login_database = strdup(tds->conn->env.database ? tds->conn->env.database : "");
+	if (!pmbr->login_database) {
+		pool_mbr_free_socket(tds);
+		return false;
+	}
+
+	pmbr->sock.tds = tds;
+	return true;
 }
 
 void
@@ -215,6 +223,12 @@ pool_reset_member(TDS_POOL * pool, TDS_POOL_MEMBER * pmbr)
 
 		if (TDS_FAILED(tds_process_simple_query(tds)))
 			goto failure;
+
+		/* reset restores login database but server does not notify it */
+		free(tds->conn->env.database);
+		tds->conn->env.database = strdup(pmbr->login_database);
+		if (!tds->conn->env.database)
+			goto failure;
 	}
 	return;
 
@@ -250,6 +264,7 @@ pool_free_member(TDS_POOL * pool, TDS_POOL_MEMBER * pmbr)
 		pool->num_active_members--;
 		dlist_member_remove(&pool->active_members, pmbr);
 	}
+	free(pmbr->login_database);
 	free(pmbr);
 	pool_mbr_check(pool);
 }
@@ -275,8 +290,7 @@ pool_mbr_init(TDS_POOL * pool)
 		}
 		pmbr->sock.poll_recv = true;
 
-		pmbr->sock.tds = pool_mbr_login(pool, 0);
-		if (!pmbr->sock.tds) {
+		if (!pool_mbr_login(pool, pmbr, 0)) {
 			fprintf(stderr, "Could not open initial connection\n");
 			exit(1);
 		}
@@ -437,8 +451,7 @@ static TDS_THREAD_PROC_DECLARE(connect_proc, arg)
 	TDS_POOL *pool = ev->pool;
 
 	for (;;) {
-		pmbr->sock.tds = pool_mbr_login(pool, ev->tds_version);
-		if (!pmbr->sock.tds) {
+		if (!pool_mbr_login(pool, pmbr, ev->tds_version)) {
 			tdsdump_log(TDS_DBG_ERROR, "Error opening a new connection to server\n");
 			break;
 		}

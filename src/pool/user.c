@@ -391,10 +391,10 @@ pool_user_send_login_ack(TDS_POOL * pool, TDS_POOL_USER * puser)
 	tds->conn->env.block_size = mtds->conn->env.block_size;
 	tds->conn->client_spid = mtds->conn->spid;
 
-	/* if database is different use USE statement */
-	database = pool->database;
+	/* if database is different from the current one use USE statement */
+	database = mtds->conn->env.database ? mtds->conn->env.database : "";
 	dbname_mismatch = !tds_dstr_isempty(&login->database)
-			  && strcasecmp(tds_dstr_cstr(&login->database), database) != 0;
+		&& strcasecmp(tds_dstr_cstr(&login->database), database) != 0;
 	odbc_mismatch = (login->option_flag2 & TDS_ODBC_ON) == 0;
 	if (dbname_mismatch || odbc_mismatch) {
 		char *str;

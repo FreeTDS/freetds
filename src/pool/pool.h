@@ -91,6 +91,8 @@ struct tds_pool_member
 	bool doing_async;
 	time_t last_used_tm;
 	TDS_POOL_USER *current_user;
+	/** database used after login, restored by reset */
+	char *login_database;
 };
 
 #define DLIST_PREFIX dlist_member
