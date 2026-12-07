@@ -2474,8 +2474,10 @@ tds_process_info(TDSSOCKET * tds, int marker)
 			case TDS5_PARAMFMT_TOKEN:
 			case TDS5_PARAMFMT2_TOKEN:
 			case TDS5_PARAMS_TOKEN:
-				if (TDS_FAILED(tds_process_default_tokens(tds, next_marker)))
-					--rc;
+				if (TDS_FAILED(tds_process_default_tokens(tds, next_marker))) {
+					tds_free_msg(&msg);
+					return TDS_FAIL;
+				}
 				continue;
 			}
 			break;
