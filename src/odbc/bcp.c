@@ -440,27 +440,63 @@ odbc_bcp_bind(TDS_DBC *dbc, const void * varaddr, int prefixlen, int varlen,
 	}
 }
 
-static SQLLEN
-_bcp_iconv_helper(const TDS_DBC *dbc, const TDSCOLUMN *bindcol, const TDS_CHAR * src, size_t srclen, char * dest, size_t destlen)
+/**
+ * Make sure the column BCP buffer can contain \a size bytes.
+ * The buffer initially allocated can be smaller than the column size.
+ * \return the buffer or NULL on failure (error is set)
+ */
+static unsigned char *
+_bcp_reserve_data(TDS_DBC *dbc, const TDSCOLUMN *bindcol, size_t size)
 {
-	if (bindcol->char_conv) {
+	BCPCOLDATA *coldata = bindcol->bcp_column_data;
+
+	if (!tds_reserve_bcp_column_data(coldata, size)) {
+		odbc_errs_add(&dbc->errs, "HY001", NULL);
+		return NULL;
+	}
+	return coldata->data;
+}
+
+static SQLLEN
+_bcp_iconv_helper(TDS_DBC *dbc, const TDSCOLUMN *bindcol, const TDS_CHAR *src, size_t srclen, size_t destlen)
+{
+	TDSICONV *conv = bindcol->char_conv;
+	char *dest;
+
+	if (conv) {
+		/* limit buffer to the maximum size the converted data can take */
+		size_t max_chars = srclen / conv->from.charset.min_bytes_per_char;
+
+		if (max_chars < destlen / conv->to.charset.max_bytes_per_char)
+			destlen = max_chars * conv->to.charset.max_bytes_per_char;
+	} else if (destlen > srclen) {
+		destlen = srclen;
+	}
+
+	dest = (char *) _bcp_reserve_data(dbc, bindcol, destlen);
+	if (!dest)
+		return -1;
+
+	if (conv) {
 		char *orig_dest = dest;
 
-		if (tds_iconv(dbc->tds_socket, bindcol->char_conv, to_server, &src, &srclen, &dest, &destlen) == (size_t)-1)
+		if (tds_iconv(dbc->tds_socket, conv, to_server, &src, &srclen, &dest, &destlen) == (size_t) -1)
 			return -1;
 		return dest - orig_dest;
 	}
 
-	if (destlen > srclen)
-		destlen = srclen;
 	memcpy(dest, src, destlen);
 	return destlen;
 }
 
+/**
+ * Convert application data to column data, storing it in column BCP buffer.
+ * \return converted length or -1 on error
+ */
 static TDS_INT
-_tdsodbc_dbconvert(TDS_DBC *dbc, int srctype, const TDS_CHAR * src, SQLLEN src_len,
-		   int desttype, unsigned char * dest, TDSCOLUMN *bindcol)
+_tdsodbc_dbconvert(TDS_DBC *dbc, int srctype, const TDS_CHAR *src, SQLLEN src_len, int desttype, TDSCOLUMN *bindcol)
 {
+	unsigned char *dest;
 	CONV_RESULT dres;
 	TDS_INT ret;
 	TDS_INT len;
@@ -470,11 +506,10 @@ _tdsodbc_dbconvert(TDS_DBC *dbc, int srctype, const TDS_CHAR * src, SQLLEN src_l
 
 	assert(src_len >= 0);
 	assert(src != NULL);
-	assert(dest != NULL);
 	assert(destlen > 0);
 
-	tdsdump_log(TDS_DBG_FUNC, "tdsodbc_dbconvert(%p, %d, %p, %d, %d, %p, %d)\n",
-			dbc, srctype, src, (int)src_len, desttype, dest, (int)destlen);
+	tdsdump_log(TDS_DBG_FUNC, "tdsodbc_dbconvert(%p, %d, %p, %d, %d, %d)\n",
+		    dbc, srctype, src, (int) src_len, desttype, (int) destlen);
 
 	switch (srctype) {
 	case SYBMSDATETIME2:
@@ -495,9 +530,12 @@ _tdsodbc_dbconvert(TDS_DBC *dbc, int srctype, const TDS_CHAR * src, SQLLEN src_l
 	/* oft times we are asked to convert a data type to itself */
 	if ((srctype == desttype || is_similar_type(srctype, desttype)) && !always_convert) {
 		if (is_char_type(desttype)) {
-			ret = (TDS_INT) _bcp_iconv_helper (dbc, bindcol, src, src_len, (char *)dest, destlen);
+			ret = (TDS_INT) _bcp_iconv_helper(dbc, bindcol, src, src_len, destlen);
 		} else {
 			ret = destlen < src_len ? destlen : (TDS_INT) src_len;
+			dest = _bcp_reserve_data(dbc, bindcol, ret);
+			if (!dest)
+				return -1;
 			memcpy(dest, src, ret);
 		}
 		return ret;
@@ -525,8 +563,15 @@ _tdsodbc_dbconvert(TDS_DBC *dbc, int srctype, const TDS_CHAR * src, SQLLEN src_l
 	case XSYBVARBINARY:
 	case SYBLONGBINARY:
 		ret = TDS_MIN(destlen, len);
-		memcpy(dest, dres.ib, ret);
-		free(dres.ib);
+		if (ret <= bindcol->bcp_column_data->data_size) {
+			memcpy(bindcol->bcp_column_data->data, dres.ib, ret);
+			free(dres.ib);
+		} else {
+			/* buffer too small, use converted data instead of copying it */
+			free(bindcol->bcp_column_data->data);
+			bindcol->bcp_column_data->data = (TDS_UCHAR *) dres.ib;
+			bindcol->bcp_column_data->data_size = ret;
+		}
 		break;
 	case SYBINT1:
 	case SYBINT2:
@@ -559,6 +604,9 @@ _tdsodbc_dbconvert(TDS_DBC *dbc, int srctype, const TDS_CHAR * src, SQLLEN src_l
 	case SYBTIMEN:
 	case SYBDATE:
 	case SYBDATEN:
+		dest = _bcp_reserve_data(dbc, bindcol, len);
+		if (!dest)
+			return -1;
 		memcpy(dest, &dres, len);
 		ret = len;
 		break;
@@ -567,7 +615,7 @@ _tdsodbc_dbconvert(TDS_DBC *dbc, int srctype, const TDS_CHAR * src, SQLLEN src_l
 	case XSYBCHAR:
 	case XSYBVARCHAR:
 	case SYBTEXT:
-		ret = (TDS_INT) _bcp_iconv_helper(dbc, bindcol, dres.c, len, (char *) dest, destlen);
+		ret = (TDS_INT) _bcp_iconv_helper(dbc, bindcol, dres.c, len, destlen);
 		free(dres.c);
 		break;
 	default:
@@ -667,10 +715,7 @@ _bcp_get_col_data(TDSBCPINFO *bcpinfo, TDSCOLUMN *bindcol, int index TDS_UNUSED,
 		bindcol->bcp_column_data->datalen = 0;
 		bindcol->bcp_column_data->is_null = true;
 	} else {
-		if ((converted_data_size =
-		     _tdsodbc_dbconvert(dbc, coltype,
-			       dataptr, col_len,
-			       desttype, bindcol->bcp_column_data->data, bindcol)) == -1) {
+		if ((converted_data_size = _tdsodbc_dbconvert(dbc, coltype, dataptr, col_len, desttype, bindcol)) == -1) {
 			return TDS_FAIL;
 		}
 

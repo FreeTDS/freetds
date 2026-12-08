@@ -629,6 +629,12 @@ typedef struct tds_bcpcoldata
 	 * datalen contains the total length.
 	 */
 	bool deferred;
+	/**
+	 * Size, in bytes, of the buffer pointed by data.
+	 * This can be smaller than the column size, use
+	 * tds_reserve_bcp_column_data() to enlarge it.
+	 */
+	TDS_INT data_size;
 } BCPCOLDATA;
 
 
@@ -1343,6 +1349,7 @@ TDSLOCALE *tds_get_locale(void);
 TDSRET tds_alloc_row(TDSRESULTINFO * res_info);
 TDSRET tds_alloc_compute_row(TDSCOMPUTEINFO * res_info);
 BCPCOLDATA * tds_alloc_bcp_column_data(unsigned int column_size);
+bool tds_reserve_bcp_column_data(BCPCOLDATA * coldata, size_t size) TDS_WUR;
 TDSDYNAMIC *tds_lookup_dynamic(TDSCONNECTION * conn, const char *id);
 /*@observer@*/ const char *tds_prtype(int token);
 int tds_get_varint_size(TDSCONNECTION * conn, int datatype);

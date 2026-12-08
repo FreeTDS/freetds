@@ -955,6 +955,7 @@ _blk_get_col_data(TDSBCPINFO *bulk, TDSCOLUMN *bindcol, int index TDS_UNUSED, in
 					return TDS_FAIL;
 				free(bindcol->bcp_column_data->data);
 				bindcol->bcp_column_data->data = (void *) cres.cb.ib;
+				bindcol->bcp_column_data->data_size = cres.cb.len;
 				break;
 			default:
 				replace = true;
@@ -1002,6 +1003,7 @@ _blk_get_col_data(TDSBCPINFO *bulk, TDSCOLUMN *bindcol, int index TDS_UNUSED, in
 		if (replace) {
 			free(bindcol->bcp_column_data->data);
 			bindcol->bcp_column_data->data = (void *) cres.c;
+			bindcol->bcp_column_data->data_size = destlen;
 		}
 
 		/* convert character data to server encoding */
@@ -1019,6 +1021,7 @@ _blk_get_col_data(TDSBCPINFO *bulk, TDSCOLUMN *bindcol, int index TDS_UNUSED, in
 			if (converted != (const char *) bindcol->bcp_column_data->data) {
 				free(bindcol->bcp_column_data->data);
 				bindcol->bcp_column_data->data = (TDS_UCHAR *) converted;
+				bindcol->bcp_column_data->data_size = (TDS_INT) out_len;
 			}
 			destlen = (TDS_INT) out_len;
 		}

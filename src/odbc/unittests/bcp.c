@@ -63,7 +63,8 @@ static void
 cleanup(void)
 {
 	odbc_command("if object_id('all_types_bcp_unittest') is not null drop table all_types_bcp_unittest\n"
-		     "if object_id('special_types_bcp_unittest') is not null drop table special_types_bcp_unittest");
+		     "if object_id('special_types_bcp_unittest') is not null drop table special_types_bcp_unittest\n"
+		     "if object_id('large_types_bcp_unittest') is not null drop table large_types_bcp_unittest");
 }
 
 static void
@@ -256,6 +257,7 @@ static void normal_inserts(int prefixlen);
 static void normal_select(void);
 static void special_inserts(void);
 static void special_select(void);
+static void large_inserts(void);
 
 static const char table_name[] = "all_types_bcp_unittest";
 
@@ -337,6 +339,10 @@ TEST_MAIN()
 	odbc_command("delete from all_types_bcp_unittest");
 	normal_inserts(8);
 	normal_select();
+
+	/* table syntax and data sizes are specific to Microsoft SQL Server */
+	if (odbc_db_is_microsoft() && odbc_db_version_int() >= 0x09000000u)
+		large_inserts();
 
 	if ((s = getenv("BCP")) != NULL && 0 == strcmp(s, "nodrop")) {
 		printf("BCP=nodrop: tables kept\n");
@@ -506,4 +512,102 @@ special_select(void)
 	if (!ok)
 		exit(1);
 	CHKCloseCursor("SI");
+}
+
+/* fill buffer repeating a pattern */
+static void
+fill_pattern(char *buf, size_t len, const char *pattern)
+{
+	size_t i, pattern_len = strlen(pattern);
+
+	for (i = 0; i < len; ++i)
+		buf[i] = pattern[i % pattern_len];
+}
+
+static void
+check_large_select(const char *cond)
+{
+	char sql[512];
+	SQLINTEGER count = 0;
+
+	sprintf(sql, "SELECT COUNT(*) FROM large_types_bcp_unittest WHERE %s", cond);
+	odbc_command(sql);
+	CHKFetch("S");
+	CHKGetData(1, SQL_C_SLONG, &count, sizeof(count), NULL, "S");
+	CHKCloseCursor("SI");
+	if (count != 2) {
+		fprintf(stderr, "Wrong data inserted, condition %s\n", cond);
+		exit(1);
+	}
+}
+
+/*
+ * Insert data larger than the column buffer initially allocated by libTDS
+ * (4 KiB). This used to write past the buffer.
+ */
+static void
+large_inserts(void)
+{
+	enum
+	{ CHAR_LEN = 5000, NCHAR_LEN = 3000, BIN_LEN = 6000, HEX_LEN = 7000 * 2, MAX_LEN = 100000 };
+	char *vc, *nvc, *vb, *hex, *vcmax, *vbmax;
+	bool has_max = tds_version >= 0x702;
+	int col = 1;
+
+	printf("sending large data\n");
+
+	odbc_command(has_max ? "CREATE TABLE large_types_bcp_unittest ("
+		     "vc varchar(8000) COLLATE Latin1_General_CI_AS not null, nvc nvarchar(4000) not null,"
+		     "vb varbinary(8000) not null, hex varbinary(8000) not null,"
+		     "vcmax varchar(max) not null, vbmax varbinary(max) not null)"
+		     : "CREATE TABLE large_types_bcp_unittest ("
+		     "vc varchar(8000) COLLATE Latin1_General_CI_AS not null, nvc nvarchar(4000) not null,"
+		     "vb varbinary(8000) not null, hex varbinary(8000) not null)");
+
+	vc = (char *) ODBC_GET(CHAR_LEN);
+	nvc = (char *) ODBC_GET(NCHAR_LEN);
+	vb = (char *) ODBC_GET(BIN_LEN);
+	hex = (char *) ODBC_GET(HEX_LEN);
+	vcmax = (char *) ODBC_GET(MAX_LEN);
+	vbmax = (char *) ODBC_GET(MAX_LEN);
+	fill_pattern(vc, CHAR_LEN, "0123456789");
+	/* client charset is ISO-8859-1, nvarchar is converted to UCS-2 */
+	fill_pattern(nvc, NCHAR_LEN, "abcdefghi\xe9");
+	fill_pattern(vb, BIN_LEN, "ABCDEFGHIJ");
+	/* character data converted to binary */
+	fill_pattern(hex, HEX_LEN, "4142434445464748494A");
+	fill_pattern(vcmax, MAX_LEN, "klmnopqrst");
+	fill_pattern(vbmax, MAX_LEN, "KLMNOPQRST");
+
+	if (bcp_init(odbc_conn, (bcp_init_char_t *) T("large_types_bcp_unittest"), NULL, NULL, BCP_DIRECTION_IN) == FAIL)
+		report_bcp_error("bcp_init", __LINE__, __FILE__);
+
+	if (bcp_bind(odbc_conn, (unsigned char *) vc, 0, CHAR_LEN, NULL, 0, BCP_TYPE_SQLVARCHAR, col++) == FAIL
+	    || bcp_bind(odbc_conn, (unsigned char *) nvc, 0, NCHAR_LEN, NULL, 0, BCP_TYPE_SQLVARCHAR, col++) == FAIL
+	    || bcp_bind(odbc_conn, (unsigned char *) vb, 0, BIN_LEN, NULL, 0, BCP_TYPE_SQLVARBINARY, col++) == FAIL
+	    || bcp_bind(odbc_conn, (unsigned char *) hex, 0, HEX_LEN, NULL, 0, BCP_TYPE_SQLVARCHAR, col++) == FAIL)
+		report_bcp_error("bcp_bind", __LINE__, __FILE__);
+	if (has_max) {
+		if (bcp_bind(odbc_conn, (unsigned char *) vcmax, 0, MAX_LEN, NULL, 0, BCP_TYPE_SQLVARCHAR, col++) == FAIL
+		    || bcp_bind(odbc_conn, (unsigned char *) vbmax, 0, MAX_LEN, NULL, 0, BCP_TYPE_SQLVARBINARY, col++) == FAIL)
+			report_bcp_error("bcp_bind", __LINE__, __FILE__);
+	}
+
+	/* send twice to check buffers are reused correctly */
+	if (bcp_sendrow(odbc_conn) == FAIL || bcp_sendrow(odbc_conn) == FAIL)
+		report_bcp_error("bcp_sendrow", __LINE__, __FILE__);
+
+	if (bcp_done(odbc_conn) != 2)
+		report_bcp_error("bcp_done", __LINE__, __FILE__);
+
+	check_large_select("vc = REPLICATE(CAST('0123456789' AS VARCHAR(MAX)), 500)");
+	check_large_select("nvc = REPLICATE(CAST(N'abcdefghi' + NCHAR(233) AS NVARCHAR(MAX)), 300)");
+	check_large_select("vb = CAST(REPLICATE(CAST('ABCDEFGHIJ' AS VARCHAR(MAX)), 600) AS VARBINARY(MAX))");
+	check_large_select("hex = CAST(REPLICATE(CAST('ABCDEFGHIJ' AS VARCHAR(MAX)), 700) AS VARBINARY(MAX))");
+	if (has_max) {
+		check_large_select("vcmax = REPLICATE(CAST('klmnopqrst' AS VARCHAR(MAX)), 10000)");
+		check_large_select("vbmax = CAST(REPLICATE(CAST('KLMNOPQRST' AS VARCHAR(MAX)), 10000) AS VARBINARY(MAX))");
+	}
+
+	ODBC_FREE();
 }
