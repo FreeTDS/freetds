@@ -1130,6 +1130,7 @@ _bcp_convert_in(DBPROCESS *dbproc, TDS_SERVER_TYPE srctype, const TDS_CHAR *src,
 	if (variable) {
 		free(coldata->data);
 		coldata->data = (TDS_UCHAR *) cr.c;
+		coldata->data_size = len;
 	}
 	return TDS_SUCCESS;
 }

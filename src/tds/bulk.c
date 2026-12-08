@@ -1523,7 +1523,7 @@ tds5_get_col_data_or_dflt(tds_bcp_get_col_data get_col_data, TDSBCPINFO *bulk, T
 			if (!bcpcol->column_nullable)
 				return TDS_FAIL;
 		} else {
-			if (!TDS_RESIZE(coldata->data, syb_info->dflt_size))
+			if (!tds_reserve_bcp_column_data(coldata, syb_info->dflt_size))
 				return TDS_FAIL;
 
 			memcpy(coldata->data, syb_info->dflt_value, syb_info->dflt_size);

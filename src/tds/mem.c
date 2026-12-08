@@ -1830,6 +1830,13 @@ tds_alloc_lookup_sqlstate(TDSSOCKET * tds, int msgno)
 	return NULL;
 }
 
+/**
+ * Maximum size of the buffer initially allocated for a BCP column.
+ * Column size can be very large (for instance 2 GB for MAX types) so
+ * the buffer is limited and enlarged when needed.
+ */
+#define TDS_BCP_INITIAL_DATA_SIZE (4 * 1024)
+
 BCPCOLDATA *
 tds_alloc_bcp_column_data(unsigned int column_size)
 {
@@ -1844,9 +1851,11 @@ tds_alloc_bcp_column_data(unsigned int column_size)
 	 */
 	coldata->is_null = true;
 
-	if (column_size > 4 * 1024)
-		column_size = 4 * 1024;
+	if (column_size > TDS_BCP_INITIAL_DATA_SIZE)
+		column_size = TDS_BCP_INITIAL_DATA_SIZE;
 	TEST_CALLOC(coldata->data, unsigned char, column_size);
+
+	coldata->data_size = (TDS_INT) column_size;
 
 	return coldata;
 Cleanup:
@@ -1854,8 +1863,26 @@ Cleanup:
 	return NULL;
 }
 
+/**
+ * Make sure BCP column buffer can contain at least \a size bytes.
+ * Buffer content is preserved.
+ * \return true on success, false on allocation failure (buffer is untouched).
+ */
+bool
+tds_reserve_bcp_column_data(BCPCOLDATA *coldata, size_t size)
+{
+	if (size <= (size_t) coldata->data_size)
+		return true;
+	if (size > 0x7fffffff)
+		return false;
+	if (!TDS_RESIZE(coldata->data, size))
+		return false;
+	coldata->data_size = (TDS_INT) size;
+	return true;
+}
+
 void
-tds_free_bcp_column_data(BCPCOLDATA * coldata)
+tds_free_bcp_column_data(BCPCOLDATA *coldata)
 {
 	if (!coldata)
 		return;
