@@ -1014,8 +1014,12 @@ tds5_bcp_add_variable_columns(TDSBCPINFO *bcpinfo, tds_bcp_get_col_data get_col_
 				 * Sybase stores variable binary data without trailing
 				 * zeroes (keeping at least a byte), do the same as
 				 * a normal insert.
+				 * UNI(VAR)CHAR are sent as binary but contain UTF-16
+				 * so zeroes are part of the characters.
 				 */
-				if (is_binary_type(bcpcol->on_server.column_type))
+				if (is_binary_type(bcpcol->on_server.column_type)
+				    && bcpcol->column_usertype != USER_UNICHAR_TYPE
+				    && bcpcol->column_usertype != USER_UNIVARCHAR_TYPE)
 					while (cpbytes > 1 && bcpcol->bcp_column_data->data[cpbytes - 1] == 0)
 						--cpbytes;
 				memcpy(&rowbuffer[row_pos], bcpcol->bcp_column_data->data, cpbytes);
