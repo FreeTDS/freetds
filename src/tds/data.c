@@ -484,8 +484,7 @@ tds_generic_get_info(TDSSOCKET *tds, TDSCOLUMN *col)
 				col->column_size = 0x7ffffffflu;
 
 			col->column_varint_size = 8;
-		}
-		if (col->column_size < 0) {
+		} else if (col->column_size < 0 || col->column_size > 8000) {
 			TDS_EXTRA_CHECK(col->column_size = 0);
 			return TDS_FAIL;
 		}
