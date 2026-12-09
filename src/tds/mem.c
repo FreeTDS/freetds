@@ -65,6 +65,14 @@ static void tds_free_compute_result(TDSCOMPUTEINFO * comp_info);
 #define TEST_CALLOC(dest,type,n) \
 	{if (!(dest = (type*)calloc((n), sizeof(type)))) goto Cleanup;}
 
+/*
+ * Limit the maximum number of columns.
+ * Makes sure no overflows are possible.
+ * Servers support fewer.
+ */
+enum
+{ MAX_COLUMNS = 16000 };
+
 /**
  * \ingroup libtds
  * \defgroup mem Memory allocation
@@ -291,6 +299,10 @@ tds_alloc_param_result(TDSPARAMINFO * old_param)
 	if (old_param && (old_param->current_row || old_param->row_free))
 		return NULL;
 
+	/* limit number of columns, to avoid overflows */
+	if (old_param && old_param->num_cols >= MAX_COLUMNS)
+		return NULL;
+
 	colinfo = tds_alloc_column();
 	if (!colinfo)
 		return NULL;
@@ -407,6 +419,10 @@ tds_alloc_compute_result(TDS_USMALLINT num_cols, TDS_USMALLINT by_cols)
 	TDS_USMALLINT col;
 	TDSCOMPUTEINFO *info;
 
+	/* limit number of columns, to avoid overflows */
+	if (num_cols > MAX_COLUMNS)
+		return NULL;
+
 	TEST_MALLOC(info, TDSCOMPUTEINFO);
 	info->ref_count = 1;
 
@@ -463,6 +479,10 @@ tds_alloc_results(TDS_USMALLINT num_cols)
 {
 	TDSRESULTINFO *res_info;
 	TDS_USMALLINT col;
+
+	/* limit number of columns, to avoid overflows */
+	if (num_cols > MAX_COLUMNS)
+		return NULL;
 
 	TEST_MALLOC(res_info, TDSRESULTINFO);
 	res_info->ref_count = 1;
