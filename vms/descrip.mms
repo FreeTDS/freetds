@@ -659,7 +659,7 @@ ODBCTEST_NAMES = \
 	error freeclose funccall \
 	genparams getdata hidden insert_speed \
 	lang_error long_error mars1 moreandcount \
-	moreresults norowset offset_ptr oldpwd \
+	moreresults moreresults_error norowset offset_ptr oldpwd \
 	paramcore params peter \
 	prepare_results prepare_warn prepclose preperror \
 	print putdata qn raiserror \

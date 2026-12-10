@@ -36,6 +36,7 @@ set(tests
 	oldpwd
 	offset_ptr
 	trigger_count
+	moreresults_error
 )
 
 if(WIN32)
