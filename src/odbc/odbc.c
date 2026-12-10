@@ -936,10 +936,21 @@ SQLMoreResults(SQLHSTMT hstmt)
 					ODBC_EXIT_(stmt);
 				}
 			}
+			/* current result set ended, like SQLFetch returning SQL_NO_DATA */
+			stmt->row_status = PRE_NORMAL_ROW;
 			break;
 
 		case TDS_DONE_RESULT:
 		case TDS_DONEPROC_RESULT:
+			/*
+			 * All rows already read, this DONE ends the current result set,
+			 * skip it like SQLFetch would do returning SQL_NO_DATA
+			 */
+			if (result_type == TDS_DONE_RESULT && !in_row && stmt->row_status == IN_NORMAL_ROW) {
+				stmt->row_status = PRE_NORMAL_ROW;
+				stmt->row_count = TDS_NO_COUNT;
+				break;
+			}
 			/* FIXME here ??? */
 			if (!in_row)
 				tds_free_all_results(tds);
