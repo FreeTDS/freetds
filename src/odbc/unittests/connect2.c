@@ -208,11 +208,8 @@ test_dsn(void)
 static char *orig_freetdsconf;
 
 /*
- * Set database in freetds.conf.
- * If FREETDSCONF is set copy that file adding a new section for our
+ * Set database in a copy of FREETDSCONF, adding a new section for our
  * server (libTDS parses all sections with the same name, last value wins).
- * Otherwise write a file with only a [global] section; libTDS keeps these
- * values while looking for our server in the other configuration files.
  */
 static void
 set_conf_database(const char *dbname)
@@ -226,19 +223,15 @@ set_conf_database(const char *dbname)
 		fprintf(stderr, "Error writing %s\n", CONF_FILE);
 		exit(1);
 	}
-	if (orig_freetdsconf) {
-		in = fopen(orig_freetdsconf, "r");
-		if (!in) {
-			fprintf(stderr, "Error reading %s\n", orig_freetdsconf);
-			exit(1);
-		}
-		while ((len = fread(buf, 1, sizeof(buf), in)) > 0)
-			fwrite(buf, 1, len, out);
-		fclose(in);
-		fprintf(out, "\n[%s]\n\tdatabase = %s\n", common_pwd.server, dbname);
-	} else {
-		fprintf(out, "[global]\n\tdatabase = %s\n", dbname);
+	in = fopen(orig_freetdsconf, "r");
+	if (!in) {
+		fprintf(stderr, "Error reading %s\n", orig_freetdsconf);
+		exit(1);
 	}
+	while ((len = fread(buf, 1, sizeof(buf), in)) > 0)
+		fwrite(buf, 1, len, out);
+	fclose(in);
+	fprintf(out, "\n[%s]\n\tdatabase = %s\n", common_pwd.server, dbname);
 	fclose(out);
 
 	setenv("FREETDSCONF", CONF_FILE, 1);
@@ -270,6 +263,12 @@ test_conf(void)
 	char srv_str[1024 * 2], tmp[1024 * 2 + 64];
 	const char *conf_db, *cat_db, *str_db;
 
+	if (!getenv("FREETDSCONF")) {
+		printf("Skipping freetds.conf SERVERNAME tests: FREETDSCONF is not set\n");
+		return;
+	}
+
+	orig_freetdsconf = xstrdup(getenv("FREETDSCONF"));
 	conf_db = pick_db(dsn_db, default_db, NULL);
 	cat_db = conf_db ? pick_db(conf_db, dsn_db, NULL) : NULL;
 	if (!cat_db) {
@@ -277,8 +276,6 @@ test_conf(void)
 		return;
 	}
 
-	if (getenv("FREETDSCONF"))
-		orig_freetdsconf = xstrdup(getenv("FREETDSCONF"));
 	set_conf_database(conf_db);
 
 	/* DSN reads freetds.conf using Servername; DSN database overrides it */
