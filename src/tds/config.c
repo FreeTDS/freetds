@@ -783,6 +783,12 @@ tds_config_login(TDSLOGIN * connection, TDSLOGIN * login)
 		res = tds_dstr_dup(&connection->password, &login->password);
 	}
 
+	if (res && !tds_dstr_isempty(&login->access_token)) {
+		/* for security reason clear memory */
+		tds_dstr_zero(&connection->access_token);
+		res = tds_dstr_dup(&connection->access_token, &login->access_token);
+	}
+
 	if (res && !tds_dstr_isempty(&login->library))
 		res = tds_dstr_dup(&connection->library, &login->library);
 

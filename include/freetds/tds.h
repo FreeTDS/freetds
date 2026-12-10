@@ -524,6 +524,7 @@ typedef struct tds_login
 	DSTR user_name;	    	/**< account for login */
 	DSTR password;	    	/**< password of account login */
 	DSTR new_password;	    	/**< new password to set (TDS 7.2+) */
+	DSTR access_token;		/**< Microsoft Entra ID access token (TDS 7.4+ FEDAUTH) */
 
 	DSTR library;	/* Ct-Library, DB-Library,  TDS-Library or ODBC */
 	TDS_TINYINT encryption_level;
@@ -561,6 +562,7 @@ typedef struct tds_login
 	uint8_t enable_tls_v1_1:1;
 	uint8_t enable_tls_v1_1_specified:1;
 	uint8_t server_is_valid:1;
+	uint8_t fedauth_echo:1;	/**< server answered FEDAUTHREQUIRED in PRELOGIN */
 } TDSLOGIN;
 
 typedef struct tds_headers
@@ -1424,6 +1426,7 @@ void tds_deinit_tvp(TDS_TVP *table);
 void tds_set_packet(TDSLOGIN * tds_login, int packet_size);
 void tds_set_port(TDSLOGIN * tds_login, int port);
 bool tds_set_passwd(TDSLOGIN * tds_login, const char *password) TDS_WUR;
+bool tds_set_access_token(TDSLOGIN * tds_login, const char *access_token) TDS_WUR;
 void tds_set_bulk(TDSLOGIN * tds_login, bool enabled);
 bool tds_set_user(TDSLOGIN * tds_login, const char *username) TDS_WUR;
 bool tds_set_app(TDSLOGIN * tds_login, const char *application) TDS_WUR;
