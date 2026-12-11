@@ -1,11 +1,13 @@
 NULL=
 TESTS =	\
+	datacopy$(EXEEXT) \
 	defncopy$(EXEEXT) \
 	freebcp$(EXEEXT) \
 	$(NULL)
 
 check_PROGRAMS	=	$(TESTS)
 
+datacopy_SOURCES	=	datacopy.c
 defncopy_SOURCES	=	defncopy.c
 freebcp_SOURCES	=	freebcp.c
 

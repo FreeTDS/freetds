@@ -650,7 +650,7 @@ DBLIBTEST_NAMES = t0001 t0002 t0003 t0004 t0005 t0006 t0007 t0008 t0009 \
 	empty_rowsets string_bind colinfo bcp2 proc_limit strbuild iconv_partial charset_error \
 	bcp_bind
 
-APPTEST_NAMES = defncopy freebcp
+APPTEST_NAMES = datacopy defncopy freebcp
 
 ODBCTEST_NAMES = \
 	all_types array array_error array_out \
