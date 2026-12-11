@@ -52,6 +52,8 @@ static struct addrinfo *server_addrs = NULL;
 /* These are global */
 static gnutls_certificate_credentials_t x509_cred;
 static bool debug = false;
+/* TDS version to force (0 for no change) as major * 0x100 + minor, like 0x700 */
+static unsigned force_version = 0;
 static tcpdump_writer* dump_writer = NULL;
 static pthread_mutex_t mutex = PTHREAD_MUTEX_INITIALIZER;
 
@@ -403,6 +405,70 @@ check_packet_for_ssl(unsigned char *packet, int packet_len)
 	return crypt_flag != 0;
 }
 
+/*
+ * Set encryption not supported in a PRELOGIN packet so neither client
+ * nor server start TLS and login packet can be changed.
+ */
+static void
+patch_prelogin_encryption(unsigned char *packet, int packet_len)
+{
+	const int pkt_len = packet_len - 8;
+	unsigned char *const p = packet + 8;
+	int i;
+
+	for (i = 0; i + 4 < pkt_len && p[i] != 0xff; i += 5) {
+		const int off = p[i + 1] * 0x100 + p[i + 2];
+		const int len = p[i + 3] * 0x100 + p[i + 4];
+
+		if (off + len > pkt_len)
+			return;
+		/* ENCRYPTION option, 2 == ENCRYPT_NOT_SUP */
+		if (p[i] == 1 && len >= 1)
+			p[off] = 2;
+	}
+}
+
+/*
+ * Set SQL Server 7.0 version in the LOGINACK token of the login reply.
+ * Clients that fall back to TDS 7.0 after a failed PRELOGIN (like the
+ * Microsoft "SQL Server" driver) close the connection if the server
+ * reports a newer version.
+ * Returns true if the LOGINACK was found.
+ */
+static bool
+patch_loginack(unsigned char *packet, int packet_len)
+{
+	int pos = 8;
+
+	while (pos + 3 <= packet_len) {
+		const unsigned char token = packet[pos];
+		const int len = packet[pos + 1] + packet[pos + 2] * 0x100;
+
+		/* only tokens with 2-byte length are expected before LOGINACK */
+		if (token != 0xe3 && token != 0xab && token != 0xaa && token != 0xad)
+			return false;
+		if (pos + 3 + len > packet_len)
+			return false;
+		if (token == 0xad) {
+			/* interface (1), TDS version (4), program name (B_VARCHAR), program version (4) */
+			unsigned char *const p = packet + pos + 3;
+			const int ver = 1 + 4 + 1 + p[5] * 2;
+
+			if (ver + 4 > len)
+				return false;
+			printf("LOGINACK server version %d.%d, setting 7.0\n", p[ver], p[ver + 1]);
+			/* 7.00.623, SQL Server 7.0 RTM */
+			p[ver] = 7;
+			p[ver + 1] = 0;
+			p[ver + 2] = 0x02;
+			p[ver + 3] = 0x6f;
+			return true;
+		}
+		pos += 3 + len;
+	}
+	return false;
+}
+
 static void
 hexdump(const unsigned char *buffer, int len)
 {
@@ -475,8 +541,32 @@ handle_int_term(int sig)
 static void
 usage(void)
 {
-	fprintf(stderr, "bounce [-v] [-d] [-D dump_file] <listen_port> <server> <server_port>\n");
+	fprintf(stderr, "bounce [-d] [-D dump_file] [-V version] <listen_port> <server> <server_port>\n"
+		"  -d  debug output\n"
+		"  -D  write a tcpdump file of the decrypted traffic\n"
+		"  -V  force TDS version (7.0 to 7.4) setting it in the login packet,\n"
+		"      encryption is disabled (clients requiring it will fail).\n"
+		"      For 7.0 emulate a SQL Server 7.0 server closing connections starting\n"
+		"      with a PRELOGIN packet and setting version 7.0 in the login reply\n");
 	exit(1);
+}
+
+/* Parse version in format "M" or "M.m", returns major * 0x100 + minor or 0 if invalid */
+static unsigned
+parse_version(const char *s)
+{
+	unsigned major, minor = 0;
+	int pos = -1;
+
+	if (sscanf(s, "%u.%u%n", &major, &minor, &pos) != 2 || s[pos] != 0) {
+		pos = -1;
+		minor = 0;
+		if (sscanf(s, "%u%n", &major, &pos) != 1 || s[pos] != 0)
+			return 0;
+	}
+	if (major != 7 || minor > 4)
+		return 0;
+	return major * 0x100 + minor;
 }
 
 int
@@ -499,10 +589,17 @@ main(int argc, char **argv)
 	WSAStartup(MAKEWORD(2, 2), &wsa_data);
 #endif
 
-	while ((ch = getopt(argc, argv, "dD:")) != -1) {
+	while ((ch = getopt(argc, argv, "dD:V:")) != -1) {
 		switch (ch) {
 		case 'd':
 			debug = true;
+			break;
+		case 'V':
+			force_version = parse_version(optarg);
+			if (!force_version) {
+				fprintf(stderr, "Invalid TDS version specified: %s\n", optarg);
+				usage();
+			}
 			break;
 		case 'D':
 			dump_writer = tcpdump_writer_open(optarg);
@@ -699,6 +796,7 @@ handle_session(int client_sd)
 	int ret;
 	unsigned char packet[MAX_BUF];
 	int packet_len;
+	bool loginack_patched = true;
 	tcpdump_flow *flow = get_dump_flow();
 
 	/* now do prelogin */
@@ -714,6 +812,48 @@ handle_session(int client_sd)
 	printf("get prelogin packet from client\n");
 	if ((packet_len = get_packet(client_sd, packet)) <= 0)
 		goto exit;
+
+	if (force_version) {
+		static const uint32_t login_versions[] = {
+			0x70000000, 0x71000001, 0x72090002, 0x730B0003, 0x74000004
+		};
+		const uint32_t login_version = login_versions[force_version - 0x700];
+
+		if (packet[0] == packet_type) {
+			/* TDS 7.0 servers do not understand PRELOGIN, close the connection */
+			if (force_version == 0x700) {
+				printf("PRELOGIN received, closing connection\n");
+				goto exit;
+			}
+			/* disable encryption to be able to change the login packet */
+			patch_prelogin_encryption(packet, packet_len);
+			dump_packet(flow, TCPDUMP_FLOW_CLIENT, packet, packet_len);
+			if (put_packet(server_sd, packet, packet_len) < 0)
+				goto exit;
+			if ((packet_len = get_packet(server_sd, packet)) <= 0)
+				goto exit;
+			patch_prelogin_encryption(packet, packet_len);
+			dump_packet(flow, TCPDUMP_FLOW_SERVER, packet, packet_len);
+			if (put_packet(client_sd, packet, packet_len) < 0)
+				goto exit;
+			if ((packet_len = get_packet(client_sd, packet)) <= 0)
+				goto exit;
+		}
+		/* set TDS version in the login packet */
+		if (packet[0] == 0x10 && packet_len >= 16) {
+			printf("login received, setting TDS version %u.%u\n", force_version >> 8, force_version & 0xff);
+			packet[12] = login_version & 0xff;
+			packet[13] = (login_version >> 8) & 0xff;
+			packet[14] = (login_version >> 16) & 0xff;
+			packet[15] = login_version >> 24;
+		}
+		dump_packet(flow, TCPDUMP_FLOW_CLIENT, packet, packet_len);
+		if (put_packet(server_sd, packet, packet_len) < 0)
+			goto exit;
+		/* clients falling back to TDS 7.0 require a SQL Server 7.0 */
+		loginack_patched = (force_version != 0x700);
+		goto plain;
+	}
 	dump_packet(flow, TCPDUMP_FLOW_CLIENT, packet, packet_len);
 
 	/* send prelogin packet to server */
@@ -772,6 +912,7 @@ handle_session(int client_sd)
 			goto exit;
 	}
 
+plain:
 	for (;;) {
 		/* wait some data */
 		ret = wait_one_fd(client_sd, server_sd);
@@ -786,6 +927,8 @@ handle_session(int client_sd)
 			/* server */
 			if ((packet_len = get_packet(server_sd, packet)) <= 0)
 				goto exit;
+			if (!loginack_patched)
+				loginack_patched = patch_loginack(packet, packet_len);
 			if (packet_len > 0)
 				dump_packet(flow, TCPDUMP_FLOW_SERVER, packet, packet_len);
 			ret = put_packet(client_sd, packet, packet_len);
