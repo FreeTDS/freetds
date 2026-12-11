@@ -169,21 +169,24 @@ test_cancel(void)
 }
 
 /*
- * An empty string, explicitly not SQL_NULL_DATA, is not a valid
- * integer. MS ODBC Driver 17 reports the error at SQLParamData,
- * FreeTDS and the legacy MS driver at SQLPutData.
+ * Check that converting a SQL_C_CHAR DAE value to SQL_INTEGER fails
+ * with the given SQLSTATE. Data for a SQL_INTEGER parameter cannot be
+ * sent in pieces so the value is sent with a single SQLPutData().
+ * MS ODBC Driver 17 reports the error at SQLParamData, FreeTDS and
+ * the legacy MS driver at SQLPutData.
  */
 static void
-test_empty_integer(void)
+check_char_integer_error(const char *value, const char *expected_state)
 {
-	SQLLEN ind = SQL_LEN_DATA_AT_EXEC(0);
+	SQLLEN len = (SQLLEN) strlen(value);
+	SQLLEN ind = SQL_LEN_DATA_AT_EXEC(len);
 	char token_value;
 	SQLPOINTER token = &token_value;
 	SQLPOINTER returned_token = NULL;
 	SQLRETURN rc;
 
 	CHKPrepare(T("SELECT 1 WHERE ? = 0"), SQL_NTS, "S");
-	CHKBindParameter(1, SQL_PARAM_INPUT, SQL_C_CHAR, SQL_INTEGER, 10, 0, token, 0, &ind, "S");
+	CHKBindParameter(1, SQL_PARAM_INPUT, SQL_C_CHAR, SQL_INTEGER, 10, 0, token, len, &ind, "S");
 	CHKExecute("Ne");
 	CHKParamData(&returned_token, "Ne");
 	if (returned_token != token) {
@@ -191,15 +194,31 @@ test_empty_integer(void)
 		exit(1);
 	}
 
-	rc = CHKPutData("", 0, "SE");
+	rc = CHKPutData((SQLPOINTER) value, len, "SE");
 	if (rc == SQL_SUCCESS)
 		CHKParamData(&returned_token, "E");
 	odbc_read_error();
-	if (strcmp(odbc_sqlstate, "22018") != 0) {
-		fprintf(stderr, "Expected 22018 for empty integer input, got %s: %s\n", odbc_sqlstate, odbc_err);
+	if (strcmp(odbc_sqlstate, expected_state) != 0) {
+		fprintf(stderr, "Expected %s converting '%s' to integer, got %s: %s\n", expected_state, value, odbc_sqlstate,
+			odbc_err);
 		exit(1);
 	}
 	odbc_reset_statement();
+}
+
+/* Errors converting character data to integer. */
+static void
+test_conversion_errors(void)
+{
+	/* An empty string, explicitly not SQL_NULL_DATA, is not a valid integer. */
+	check_char_integer_error("", "22018");
+
+	/* invalid character data */
+	check_char_integer_error("12x", "22018");
+
+	/* out of SQL_INTEGER range */
+	check_char_integer_error("2147483648", "22003");
+	check_char_integer_error("-2147483649", "22003");
 }
 
 /*
@@ -413,7 +432,7 @@ TEST_MAIN()
 	test_char_to_integer();
 	test_char_to_varchar();
 	test_cancel();
-	test_empty_integer();
+	test_conversion_errors();
 	test_hex_binary();
 	test_numeric_pieces();
 	test_varbinary();
