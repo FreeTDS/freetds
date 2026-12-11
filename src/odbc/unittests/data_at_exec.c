@@ -4,6 +4,8 @@
 
 #include "common.h"
 
+#include <ctype.h>
+
 /*
  * Execute the prepared statement passing a SQL_C_CHAR value for a
  * SQL_INTEGER parameter using DAE, the query must return a row.
@@ -425,6 +427,196 @@ test_multiple_params(void)
 	odbc_reset_statement();
 }
 
+/*
+ * SQL_NULL_DATA supplied through SQLPutData() is sent as NULL, not
+ * converted or sent as an empty value.
+ */
+static void
+test_null(void)
+{
+	SQLLEN ind1 = SQL_LEN_DATA_AT_EXEC(0), ind2 = SQL_LEN_DATA_AT_EXEC(0);
+	char token_value1, token_value2;
+	SQLPOINTER token1 = &token_value1;
+	SQLPOINTER token2 = &token_value2;
+	SQLPOINTER returned_token = NULL;
+
+	odbc_command("CREATE TABLE #dae_null (i INT NULL, v VARCHAR(10) NULL)");
+
+	CHKPrepare(T("INSERT INTO #dae_null VALUES (?, ?)"), SQL_NTS, "S");
+	CHKBindParameter(1, SQL_PARAM_INPUT, SQL_C_CHAR, SQL_INTEGER, 10, 0, token1, 0, &ind1, "S");
+	CHKBindParameter(2, SQL_PARAM_INPUT, SQL_C_CHAR, SQL_VARCHAR, 10, 0, token2, 0, &ind2, "S");
+	CHKExecute("Ne");
+	CHKParamData(&returned_token, "Ne");
+	if (returned_token != token1) {
+		fprintf(stderr, "Unexpected first parameter token: expected %p, got %p\n", token1, returned_token);
+		exit(1);
+	}
+	CHKPutData(NULL, SQL_NULL_DATA, "S");
+
+	CHKParamData(&returned_token, "Ne");
+	if (returned_token != token2) {
+		fprintf(stderr, "Unexpected second parameter token: expected %p, got %p\n", token2, returned_token);
+		exit(1);
+	}
+	CHKPutData(NULL, SQL_NULL_DATA, "S");
+
+	CHKParamData(&returned_token, "S");
+	odbc_reset_statement();
+
+	CHKExecDirect(T("SELECT 1 FROM #dae_null WHERE i IS NULL AND v IS NULL"), SQL_NTS, "S");
+	CHKFetch("S");
+	CHKFetch("No");
+	odbc_reset_statement();
+
+	odbc_command("DROP TABLE #dae_null");
+}
+
+/* SQL_C_WCHAR data converted to SQL_INTEGER. */
+static void
+test_wchar_to_integer(void)
+{
+	SQLWCHAR value[] = {
+		(SQLWCHAR) '1',
+		(SQLWCHAR) '2',
+		(SQLWCHAR) '3',
+		(SQLWCHAR) '4'
+	};
+	SQLLEN ind = SQL_LEN_DATA_AT_EXEC(sizeof(value));
+	char token_value;
+	SQLPOINTER token = &token_value;
+	SQLPOINTER returned_token = NULL;
+
+	CHKPrepare(T("SELECT 1 WHERE ? = 1234"), SQL_NTS, "S");
+	CHKBindParameter(1, SQL_PARAM_INPUT, SQL_C_WCHAR, SQL_INTEGER, 10, 0, token, sizeof(value), &ind, "S");
+	CHKExecute("Ne");
+	CHKParamData(&returned_token, "Ne");
+	if (returned_token != token) {
+		fprintf(stderr, "Unexpected parameter token: expected %p, got %p\n", token, returned_token);
+		exit(1);
+	}
+
+	CHKPutData(value, sizeof(value), "S");
+
+	CHKParamData(&returned_token, "S");
+	CHKFetch("S");
+	CHKFetch("No");
+	odbc_reset_statement();
+}
+
+/*
+ * Execute query passing a C structure with DAE, the query must
+ * return a row. Structures cannot be sent in pieces so the value
+ * is sent with a single SQLPutData().
+ */
+static void
+check_struct_parameter(SQLSMALLINT c_type, SQLSMALLINT sql_type, SQLULEN column_size, SQLSMALLINT scale,
+		       const void *value, SQLLEN value_size, const char *query)
+{
+	SQLLEN ind = SQL_LEN_DATA_AT_EXEC(value_size);
+	char token_value;
+	SQLPOINTER token = &token_value;
+	SQLPOINTER returned_token = NULL;
+
+	CHKPrepare(T(query), SQL_NTS, "S");
+	CHKBindParameter(1, SQL_PARAM_INPUT, c_type, sql_type, column_size, scale, token, value_size, &ind, "S");
+
+	/*
+	 * MS drivers take precision and scale of SQL_C_NUMERIC from
+	 * the application descriptor, not from the structure.
+	 */
+	if (c_type == SQL_C_NUMERIC) {
+		SQLHDESC apd;
+
+		CHKGetStmtAttr(SQL_ATTR_APP_PARAM_DESC, &apd, sizeof(apd), NULL, "S");
+		CHKSetDescField(apd, 1, SQL_DESC_TYPE, TDS_INT2PTR(SQL_C_NUMERIC), 0, "S");
+		CHKSetDescField(apd, 1, SQL_DESC_PRECISION, TDS_INT2PTR(column_size), 0, "S");
+		CHKSetDescField(apd, 1, SQL_DESC_SCALE, TDS_INT2PTR(scale), 0, "S");
+		CHKSetDescField(apd, 1, SQL_DESC_DATA_PTR, token, 0, "S");
+	}
+
+	CHKExecute("Ne");
+	CHKParamData(&returned_token, "Ne");
+	if (returned_token != token) {
+		fprintf(stderr, "Unexpected parameter token: expected %p, got %p\n", token, returned_token);
+		exit(1);
+	}
+
+	CHKPutData((SQLPOINTER) value, value_size, "S");
+
+	CHKParamData(&returned_token, "S");
+	CHKFetch("S");
+	CHKFetch("No");
+	odbc_reset_statement();
+}
+
+/* Check for the legacy MS "SQL Server" driver, it does not support DATE and TIME. */
+static bool
+driver_is_ms_legacy(void)
+{
+	ODBC_BUF *odbc_buf = NULL;
+	SQLTCHAR buf[64];
+	SQLSMALLINT len;
+	int i;
+	bool res;
+
+	buf[0] = 0;
+	CHKGetInfo(SQL_DRIVER_NAME, buf, sizeof(buf), &len, "S");
+	for (i = 0; buf[i]; ++i)
+		buf[i] = tolower(buf[i]);
+	res = strcmp(C(buf), "sqlsrv32.dll") == 0;
+	ODBC_FREE();
+	return res;
+}
+
+/* ODBC C structures converted before being sent. */
+static void
+test_struct_conversions(void)
+{
+	SQL_NUMERIC_STRUCT numeric_value;
+	DATE_STRUCT date_value;
+	TIME_STRUCT time_value;
+	TIMESTAMP_STRUCT timestamp_value;
+
+	/*
+	 * SQL_NUMERIC_STRUCT stores the unscaled integer in little-endian
+	 * order. 123.45 is represented as the integer 12345 with scale 2.
+	 */
+	memset(&numeric_value, 0, sizeof(numeric_value));
+	numeric_value.precision = 5;
+	numeric_value.scale = 2;
+	numeric_value.sign = 1;
+	numeric_value.val[0] = 0x39;
+	numeric_value.val[1] = 0x30;
+	check_struct_parameter(SQL_C_NUMERIC, SQL_NUMERIC, 5, 2, &numeric_value, sizeof(numeric_value),
+			       "SELECT 1 WHERE ? = CAST('123.45' AS NUMERIC(5,2))");
+
+	/* DATE, TIME and DATETIME2 are available since SQL Server 2008 and TDS 7.3 */
+	if (!odbc_db_is_microsoft() || odbc_db_version_int() < 0x0a000000u || odbc_tds_version() < 0x703 || driver_is_ms_legacy())
+		return;
+
+	date_value.year = 2026;
+	date_value.month = 11;
+	date_value.day = 19;
+	check_struct_parameter(SQL_C_TYPE_DATE, SQL_TYPE_DATE, 10, 0, &date_value, sizeof(date_value),
+			       "SELECT 1 WHERE ? = CAST('2026-11-19' AS DATE)");
+
+	time_value.hour = 17;
+	time_value.minute = 30;
+	time_value.second = 45;
+	check_struct_parameter(SQL_C_TYPE_TIME, SQL_TYPE_TIME, 8, 0, &time_value, sizeof(time_value),
+			       "SELECT 1 WHERE ? = CAST('17:30:45' AS TIME(0))");
+
+	memset(&timestamp_value, 0, sizeof(timestamp_value));
+	timestamp_value.year = 2026;
+	timestamp_value.month = 11;
+	timestamp_value.day = 19;
+	timestamp_value.hour = 17;
+	timestamp_value.minute = 30;
+	timestamp_value.second = 45;
+	check_struct_parameter(SQL_C_TYPE_TIMESTAMP, SQL_TYPE_TIMESTAMP, 19, 0, &timestamp_value, sizeof(timestamp_value),
+			       "SELECT 1 WHERE ? = CAST('2026-11-19 17:30:45' AS DATETIME2(0))");
+}
+
 TEST_MAIN()
 {
 	odbc_connect();
@@ -439,6 +631,9 @@ TEST_MAIN()
 	test_wvarchar();
 	test_long_to_integer();
 	test_multiple_params();
+	test_null();
+	test_wchar_to_integer();
+	test_struct_conversions();
 
 	odbc_disconnect();
 	printf("Done.\n");
