@@ -1083,11 +1083,13 @@ _bcp_check_eof(DBPROCESS * dbproc, TDSFILESTREAM* stream, int icol)
  * SYBEBCOR is reported, as Sybase library does. Any other conversion
  * producing data too long is an error (SYBECOFL).
  *
+ * \param conv conversion to apply to character data, from client to server encoding.
+ *        NULL if data are already in server encoding.
  * \param truncated if not NULL, set to true if data were truncated, false otherwise.
  */
 static TDSRET
 _bcp_convert_in(DBPROCESS *dbproc, TDS_SERVER_TYPE srctype, const void *src, TDS_UINT srclen,
-		TDS_SERVER_TYPE desttype, TDSCOLUMN *col, bool *truncated)
+		TDS_SERVER_TYPE desttype, TDSCOLUMN *col, TDSICONV *conv, bool *truncated)
 {
 	bool variable;
 	CONV_RESULT cr, *p_cr;
@@ -1119,6 +1121,23 @@ _bcp_convert_in(DBPROCESS *dbproc, TDS_SERVER_TYPE srctype, const void *src, TDS
 	if (len < 0) {
 		_dblib_convert_err(dbproc, len);
 		return TDS_FAIL;
+	}
+
+	/* convert character data to server encoding */
+	if (conv && len > 0 && is_char_type(desttype)) {
+		size_t out_len;
+		const char *converted = tds_convert_string(dbproc->tds_socket, conv, cr.c, len, &out_len);
+
+		if (!converted) {
+			free(cr.c);
+			dbperror(dbproc, SYBECSYN, 0);
+			return TDS_FAIL;
+		}
+		if (converted != cr.c) {
+			free(cr.c);
+			cr.c = (TDS_CHAR *) converted;
+		}
+		len = (TDS_INT) out_len;
 	}
 
 	if (variable && len > col->on_server.column_size) {
@@ -1465,8 +1484,12 @@ _bcp_read_hostfile(DBPROCESS *dbproc, TDSFILESTREAM *stream, bool *row_error, bo
 					}
 				}
 
-				/* _bcp_convert_in truncates data too long for the server column */
-				rc = _bcp_convert_in(dbproc, hostcol->datatype, src, collen, desttype, bcpcol, &truncated);
+				/*
+				 * _bcp_convert_in truncates data too long for the server column.
+				 * Text data were already converted to server encoding reading the file.
+				 */
+				rc = _bcp_convert_in(dbproc, hostcol->datatype, src, collen,
+						     desttype, bcpcol, NULL, &truncated);
 				if (truncated) {
 					tdsdump_log(TDS_DBG_INFO1,
 						    "Warning: _bcp_read_hostfile: %d bytes at offset 0x%" PRIx64
@@ -2366,6 +2389,7 @@ _bcp_get_col_data(TDSBCPINFO *bcpinfo, TDSCOLUMN *bindcol, int index TDS_UNUSED,
 	int bytes_read;
 	BYTE *dataptr;
 	DBPROCESS *dbproc = (DBPROCESS *) bcpinfo->parent;
+	TDSICONV *conv;
 	TDSRET rc;
 
 	tdsdump_log(TDS_DBG_FUNC, "_bcp_get_col_data(%p, %p)\n", bcpinfo, bindcol);
@@ -2451,10 +2475,16 @@ _bcp_get_col_data(TDSBCPINFO *bcpinfo, TDSCOLUMN *bindcol, int index TDS_UNUSED,
 	 * Like MS, binary data is copied as is to character columns, not
 	 * converted to hexadecimal. Unicode columns are not changed.
 	 */
-	if (is_binary_type(coltype) && is_ascii_type(desttype))
+	conv = bindcol->char_conv;
+	if (is_binary_type(coltype) && is_ascii_type(desttype)) {
 		coltype = SYBCHAR;
+		conv = NULL;
+	} else if (is_char_type(coltype) && !dbproc->convert_char) {
+		/* application did not ask for the conversion, data should be already encoded */
+		conv = NULL;
+	}
 
-	rc = _bcp_convert_in(dbproc, coltype, dataptr, collen, desttype, bindcol, NULL);
+	rc = _bcp_convert_in(dbproc, coltype, dataptr, collen, desttype, bindcol, conv, NULL);
 	if (TDS_FAILED(rc))
 		return rc;
 	rtrim_bcpcol(bindcol);

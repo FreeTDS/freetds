@@ -5,8 +5,12 @@ Summary of Changes in release 1.7
 User visible (not in a particular order):
 - DB-Library:
   - Add `DBSETLCHARCONV` to convert data between client and server character
-    sets using TDS 5.0 (Sybase). By default data are sent and received without
-    any conversion, as in previous versions.
+    sets. It affects all data using TDS 5.0 (Sybase) and character data passed
+    to `bcp_bind` for all servers (issue #408). By default these data are sent
+    and received without any conversion, as in previous versions.
+    Applications enabling it and passing to `bcp_bind` data already encoded,
+    for instance as UTF-16, should bind them as `SYBVARBINARY` instead of a
+    character type.
 
 
 Summary of Changes in release 1.6
