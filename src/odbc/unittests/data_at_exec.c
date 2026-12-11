@@ -300,6 +300,41 @@ test_wvarchar(void)
 	odbc_reset_statement();
 }
 
+/*
+ * A native SQLINTEGER bound as SQL_C_LONG can be supplied to an
+ * SQL_INTEGER parameter using Data-At-Execution.
+ */
+static void
+test_long_to_integer(void)
+{
+	SQLINTEGER value = 1;
+	SQLLEN ind = SQL_LEN_DATA_AT_EXEC(sizeof(value));
+	char token_value;
+	SQLPOINTER token = &token_value;
+	SQLPOINTER returned_token = NULL;
+
+	odbc_command("CREATE TABLE #dae_integer_long (id INT NOT NULL PRIMARY KEY)");
+	odbc_command("INSERT INTO #dae_integer_long VALUES (1)");
+
+	CHKPrepare(T("SELECT id FROM #dae_integer_long WHERE id = ?"), SQL_NTS, "S");
+	CHKBindParameter(1, SQL_PARAM_INPUT, SQL_C_LONG, SQL_INTEGER, 10, 0, token, sizeof(value), &ind, "S");
+	CHKExecute("Ne");
+	CHKParamData(&returned_token, "Ne");
+	if (returned_token != token) {
+		fprintf(stderr, "Unexpected parameter token: expected %p, got %p\n", token, returned_token);
+		exit(1);
+	}
+
+	CHKPutData(&value, sizeof(value), "S");
+
+	CHKParamData(&returned_token, "S");
+	CHKFetch("S");
+	CHKFetch("No");
+	odbc_reset_statement();
+
+	odbc_command("DROP TABLE #dae_integer_long");
+}
+
 TEST_MAIN()
 {
 	odbc_connect();
@@ -312,6 +347,7 @@ TEST_MAIN()
 	test_numeric_pieces();
 	test_varbinary();
 	test_wvarchar();
+	test_long_to_integer();
 
 	odbc_disconnect();
 	printf("Done.\n");
