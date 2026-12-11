@@ -3629,7 +3629,20 @@ odbc_SQLExecute(TDS_STMT *stmt)
 	}
 	if (found_error && stmt->num_param_rows <= 1)
 		stmt->errs.lastrc = SQL_ERROR;
-	if (stmt->curr_param_row < stmt->num_param_rows) {
+	if (stmt->curr_param_row > 0 && stmt->curr_param_row < stmt->num_param_rows && result_type == TDS_CMD_DONE) {
+		/*
+		 * The reply ended before every parameter set got its result, for
+		 * instance Sybase aborting the whole batch at the first error.
+		 * The remaining sets were not executed: do not count them as
+		 * processed and do not report the next one as successful.
+		 */
+		if (stmt->ipd->header.sql_desc_array_status_ptr) {
+			unsigned int n;
+
+			for (n = stmt->curr_param_row; n < stmt->num_param_rows; ++n)
+				stmt->ipd->header.sql_desc_array_status_ptr[n] = SQL_PARAM_UNUSED;
+		}
+	} else if (stmt->curr_param_row < stmt->num_param_rows) {
 		if (stmt->ipd->header.sql_desc_array_status_ptr)
 			stmt->ipd->header.sql_desc_array_status_ptr[stmt->curr_param_row] = param_status;
 		++stmt->curr_param_row;
