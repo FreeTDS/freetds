@@ -163,15 +163,12 @@ test_keyword(void)
 		"IF OBJECT_ID('dbo.table_with_column_named_key') IS NOT NULL DROP TABLE dbo.table_with_column_named_key\n";
 
 	tsql(clean);
-/* *INDENT-OFF* */
-	tsql(
-"IF OBJECT_ID('dbo.table_with_column_named_key') IS NOT NULL DROP TABLE dbo.table_with_column_named_key\n"
-"GO\n"
-"CREATE TABLE dbo.table_with_column_named_key\n"
-"(\n"
-"  [key]        nvarchar(4000)  NOT NULL\n"
-")\n");
-/* *INDENT-ON* */
+	tsql(NOINDENT("IF OBJECT_ID('dbo.table_with_column_named_key') IS NOT NULL DROP TABLE dbo.table_with_column_named_key\n")
+	     NOINDENT("GO\n")
+	     NOINDENT("CREATE TABLE dbo.table_with_column_named_key\n")
+	     NOINDENT("(\n")
+	     NOINDENT("  [key]        nvarchar(4000)  NOT NULL\n")
+	     NOINDENT(")\n"));
 	defncopy("dbo.table_with_column_named_key");
 	cat(output_fn(), stdout);
 #define EXPECT_KEYWORD_OUT "CREATE TABLE [dbo].[table_with_column_named_key]\n ( [key] nvarchar(4000) NOT NULL\n )\n"
@@ -208,28 +205,21 @@ test_index_name_with_space(void)
 	static const char clean[] = "IF OBJECT_ID('dbo.tblReportPeriod') IS NOT NULL DROP TABLE dbo.tblReportPeriod\n";
 
 	tsql(clean);
-/* *INDENT-OFF* */
-	tsql(
-"CREATE TABLE dbo.tblReportPeriod\n"
-"	( RecordID   int             NOT NULL\n"
-"	, FromDate   nvarchar(40)        NULL\n"
-"	, ToDate     nvarchar(40)        NULL\n"
-"	)\n"
-"CREATE  nonclustered INDEX [From Date] on dbo.tblReportPeriod(FromDate)\n");
-/* *INDENT-ON* */
+	tsql(NOINDENT("CREATE TABLE dbo.tblReportPeriod\n")
+	     NOINDENT("	( RecordID   int             NOT NULL\n")
+	     NOINDENT("	, FromDate   nvarchar(40)        NULL\n")
+	     NOINDENT("	, ToDate     nvarchar(40)        NULL\n")
+	     NOINDENT("	)\n")
+	     NOINDENT("CREATE  nonclustered INDEX [From Date] on dbo.tblReportPeriod(FromDate)\n"));
 	defncopy("dbo.tblReportPeriod");
 	cat(output_fn(), stdout);
-/* *INDENT-OFF* */
-	sql =
-"CREATE TABLE [dbo].[tblReportPeriod]\n"
-" ( [RecordID] int NOT NULL\n"
-" , [FromDate] nvarchar(40) NULL\n"
-" , [ToDate] nvarchar(40) NULL\n"
-" )\n"
-"CREATE nonclustered INDEX [From Date] on [dbo].[tblReportPeriod]([FromDate]) "
-TERMINATOR
-;
-/* *INDENT-ON* */
+	sql = NOINDENT("CREATE TABLE [dbo].[tblReportPeriod]\n")
+		NOINDENT(" ( [RecordID] int NOT NULL\n")
+		NOINDENT(" , [FromDate] nvarchar(40) NULL\n")
+		NOINDENT(" , [ToDate] nvarchar(40) NULL\n")
+		NOINDENT(" )\n")
+		NOINDENT("CREATE nonclustered INDEX [From Date] on [dbo].[tblReportPeriod]([FromDate]) ")
+		TERMINATOR;
 	required_output(sql);
 	tsql(clean);
 	tsql(sql);
@@ -244,31 +234,24 @@ test_weird_index_names(void)
 	static const char clean[] = "IF OBJECT_ID('dbo.tblReportPeriod2') IS NOT NULL DROP TABLE dbo.tblReportPeriod2\n";
 
 	tsql(clean);
-/* *INDENT-OFF* */
-	tsql(
-"CREATE TABLE dbo.tblReportPeriod2\n"
-"	( RecordID   int             NOT NULL\n"
-"	, [To, ]   nvarchar(40)        NULL\n"
-"	, [To]     nvarchar(40)        NULL\n"
-"	, [To, , ]     nvarchar(40)        NULL\n"
-"	)\n"
-"CREATE  nonclustered INDEX [From Date] on dbo.tblReportPeriod2([To, ],[To, , ])\n");
-/* *INDENT-ON* */
+	tsql(NOINDENT("CREATE TABLE dbo.tblReportPeriod2\n")
+	     NOINDENT("	( RecordID   int             NOT NULL\n")
+	     NOINDENT("	, [To, ]   nvarchar(40)        NULL\n")
+	     NOINDENT("	, [To]     nvarchar(40)        NULL\n")
+	     NOINDENT("	, [To, , ]     nvarchar(40)        NULL\n")
+	     NOINDENT("	)\n")
+	     NOINDENT("CREATE  nonclustered INDEX [From Date] on dbo.tblReportPeriod2([To, ],[To, , ])\n"));
 	defncopy("dbo.tblReportPeriod2");
 	cat(output_fn(), stdout);
 
-/* *INDENT-OFF* */
-	sql =
-"CREATE TABLE [dbo].[tblReportPeriod2]\n"
-" ( [RecordID] int NOT NULL\n"
-" , [To, ] nvarchar(40) NULL\n"
-" , [To] nvarchar(40) NULL\n"
-" , [To, , ] nvarchar(40) NULL\n"
-" )\n"
-"CREATE nonclustered INDEX [From Date] on [dbo].[tblReportPeriod2]([To, ],[To, ,])\n"
-TERMINATOR
-;
-/* *INDENT-ON* */
+	sql = NOINDENT("CREATE TABLE [dbo].[tblReportPeriod2]\n")
+		NOINDENT(" ( [RecordID] int NOT NULL\n")
+		NOINDENT(" , [To, ] nvarchar(40) NULL\n")
+		NOINDENT(" , [To] nvarchar(40) NULL\n")
+		NOINDENT(" , [To, , ] nvarchar(40) NULL\n")
+		NOINDENT(" )\n")
+		NOINDENT("CREATE nonclustered INDEX [From Date] on [dbo].[tblReportPeriod2]([To, ],[To, ,])\n")
+		TERMINATOR;
 	required_output(sql);
 	tsql(clean);
 	tsql(sql);
