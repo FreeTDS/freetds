@@ -46,7 +46,7 @@ which you may execute by running MMK (a freeware MMS alternative available from 
     $ MMK
 
 The build creates stage.com; run it to define foreign commands for the
-utilities (freebcp, tsql, bsqldb, defncopy, tdspool and fisql):
+utilities (freebcp, tsql, bsqldb, datacopy, defncopy, tdspool and fisql):
 
     $ @stage.com
 

@@ -480,7 +480,7 @@ libs : $(LIBS)
 #
 # Build the utility programs and the pool server
 #
-apps : freebcp$(E) tsql$(E) bsqldb$(E) defncopy$(E) tdspool$(E) fisql$(E)
+apps : freebcp$(E) tsql$(E) bsqldb$(E) datacopy$(E) defncopy$(E) tdspool$(E) fisql$(E)
 	@ continue
 
 # Generate a script to stage the apps
@@ -490,6 +490,7 @@ stage.com :
 	@ write staging "$ freebcp  :== $''f$environment("DEFAULT")'freebcp.exe"
 	@ write staging "$ tsql     :== $''f$environment("DEFAULT")'tsql.exe"
 	@ write staging "$ bsqldb   :== $''f$environment("DEFAULT")'bsqldb.exe"
+	@ write staging "$ datacopy :== $''f$environment("DEFAULT")'datacopy.exe"
 	@ write staging "$ defncopy :== $''f$environment("DEFAULT")'defncopy.exe"
 	@ write staging "$ tdspool  :== $''f$environment("DEFAULT")'tdspool.exe"
 	@ write staging "$ fisql    :== $''f$environment("DEFAULT")'fisql.exe"
@@ -518,6 +519,11 @@ bsqldb$(E) : [.src.apps]bsqldb$(OBJ) []libsybdb$(OLB) []libtds$(OLB)
 	link$(LINKFLAGS)/exe=$(MMS$TARGET) $(MMS$SOURCE),[]libsybdb$(OLB)/library, []libtds$(OLB)/library $(OPENSSL_OPTIONS)
 
 [.src.apps]bsqldb$(OBJ) : [.src.apps]bsqldb.c $(CONFIGS)
+
+datacopy$(E) : [.src.apps]datacopy$(OBJ) []libsybdb$(OLB) []libtds$(OLB)
+	link$(LINKFLAGS)/exe=$(MMS$TARGET) $(MMS$SOURCE),[]libsybdb$(OLB)/library, []libtds$(OLB)/library $(OPENSSL_OPTIONS)
+
+[.src.apps]datacopy$(OBJ) : [.src.apps]datacopy.c $(CONFIGS)
 
 
 DEFNCOPY_OBJS = [.src.apps]defncopy$(OBJ), [.vms]vmsarg_mapping_defncopy$(OBJ), \
