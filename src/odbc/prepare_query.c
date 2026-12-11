@@ -295,6 +295,8 @@ continue_parse_prepared_query(struct _hstmt *stmt, SQLPOINTER DataPtr, SQLLEN St
 	struct _drecord *drec_apd, *drec_ipd;
 	SQLLEN len;
 	int need_bytes;
+	size_t hex_digits;
+	TDS_CHAR *dest;
 	TDSCOLUMN *curcol;
 	TDSBLOB *blob;
 	int sql_src_type;
@@ -384,6 +386,23 @@ continue_parse_prepared_query(struct _hstmt *stmt, SQLPOINTER DataPtr, SQLLEN St
 					  dest_type, (const char *) DataPtr, (int) len);
 	}
 
+	/*
+	 * Convert hexadecimal text to binary. Pieces can be split in the
+	 * middle of a byte, the odd digit is kept for the next piece.
+	 * MS drivers ignore it instead.
+	 */
+	hex_digits = 0;
+	if ((sql_src_type == SQL_C_CHAR || sql_src_type == SQL_C_WCHAR) && is_binary_type(dest_type)) {
+		if (len && sql_src_type == SQL_C_CHAR && !*((char*)DataPtr+len-1))
+			--len;
+
+		if (sql_src_type == SQL_C_WCHAR)
+			len /= sizeof(SQLWCHAR);
+
+		hex_digits = len;
+		len = (hex_digits + (curcol->column_text_sqlputdatainfo ? 1 : 0)) / 2u;
+	}
+
 	assert(curcol->column_cur_size <= curcol->column_size);
 	need_bytes = curcol->column_size - curcol->column_cur_size;
 
@@ -392,32 +411,10 @@ continue_parse_prepared_query(struct _hstmt *stmt, SQLPOINTER DataPtr, SQLLEN St
 		return SQL_ERROR;
 	}
 
-	/* copy to destination */
-	if (blob) {
+	/* get destination */
+	dest = NULL;
+	if (len > 0 && blob) {
 		TDS_CHAR *p;
-		int binary_convert = 0;
-		SQLLEN orig_len = len;
-
-		if (sql_src_type == SQL_C_CHAR || sql_src_type == SQL_C_WCHAR) {
-			TDS_SERVER_TYPE type = tds_get_conversion_type(curcol->column_type, curcol->column_size);
-			if (is_binary_type(type)) {
-				if (len && sql_src_type == SQL_C_CHAR && !*((char*)DataPtr+len-1))
-					--len;
-
-				if (sql_src_type == SQL_C_WCHAR)
-					len /= sizeof(SQLWCHAR);
-
-				if (!len)
-					return SQL_SUCCESS;
-
-				binary_convert = 1;
-				orig_len = len;
-				len = len / 2u + 1u;
-			}
-		}
-
-		if (!len)
-			return SQL_SUCCESS;
 
 		assert(blob->textvalue || curcol->column_cur_size == 0);
 		p = (TDS_CHAR *) TDS_RESIZE(blob->textvalue, len + curcol->column_cur_size);
@@ -425,52 +422,54 @@ continue_parse_prepared_query(struct _hstmt *stmt, SQLPOINTER DataPtr, SQLLEN St
 			odbc_errs_add(&stmt->errs, "HY001", NULL); /* Memory allocation error */
 			return SQL_ERROR;
 		}
+		dest = p + curcol->column_cur_size;
+	} else if (len > 0) {
+		dest = (TDS_CHAR *) curcol->column_data + curcol->column_cur_size;
+	}
 
-		p += curcol->column_cur_size;
-		if (binary_convert) {
-			ptrdiff_t res;
+	/* copy to destination */
+	if (hex_digits) {
+		const size_t char_size = (sql_src_type == SQL_C_CHAR) ? 1 : sizeof(SQLWCHAR);
+		const char *src = (const char *) DataPtr;
+		SQLWCHAR last;
+		ptrdiff_t res;
 
-			len = orig_len;
+		/* complete byte started by previous piece */
+		if (curcol->column_text_sqlputdatainfo) {
+			SQLWCHAR data[2];
 
-			if (curcol->column_cur_size > 0
-			&&  curcol->column_text_sqlputdatainfo) {
-				SQLWCHAR data[2];
-				data[0] = curcol->column_text_sqlputdatainfo;
-				data[1] = (sql_src_type == SQL_C_CHAR) ? *(unsigned char*)DataPtr : *(SQLWCHAR*)DataPtr;
-
-				res = odbc_wchar2hex(p, 1, data, 2);
-				if (res < 0) {
-					odbc_convert_err_set(&stmt->errs, (TDS_INT) res);
-					return SQL_ERROR;
-				}
-				p += res;
-
-				DataPtr = (SQLPOINTER) (((char*)DataPtr) +
-					(sql_src_type == SQL_C_CHAR ? 1 : sizeof(SQLWCHAR)));
-				--len;
-			}
-
-			if (len&1) {
-				--len;
-				curcol->column_text_sqlputdatainfo =
-					(sql_src_type == SQL_C_CHAR) ? ((char*)DataPtr)[len] : ((SQLWCHAR*)DataPtr)[len];
-			}
-
-			res = (sql_src_type == SQL_C_CHAR) ?
-				tds_char2hex(p, len / 2u, (const TDS_CHAR*) DataPtr, len):
-				odbc_wchar2hex(p, len / 2u, (const SQLWCHAR*) DataPtr, len);
+			data[0] = (unsigned char) curcol->column_text_sqlputdatainfo;
+			data[1] = (char_size == 1) ? *(const unsigned char *) src : *(const SQLWCHAR *) src;
+			res = odbc_wchar2hex(dest, 1, data, 2);
 			if (res < 0) {
 				odbc_convert_err_set(&stmt->errs, (TDS_INT) res);
 				return SQL_ERROR;
 			}
-			p += res;
+			++dest;
+			src += char_size;
+			--hex_digits;
+			curcol->column_text_sqlputdatainfo = 0;
+		}
 
-			len = p - (blob->textvalue + curcol->column_cur_size);
-		} else {
-			memcpy(blob->textvalue + curcol->column_cur_size, DataPtr, len);
+		/* keep odd digit for next piece */
+		if (hex_digits & 1) {
+			--hex_digits;
+			last = (char_size == 1) ? ((const unsigned char *) src)[hex_digits] : ((const SQLWCHAR *) src)[hex_digits];
+			/* a non ASCII character is not a valid digit, keep it invalid */
+			curcol->column_text_sqlputdatainfo = last < 0x80 && last != 0 ? (TDS_CHAR) last : 'X';
+		}
+
+		if (hex_digits) {
+			res = (char_size == 1) ?
+				tds_char2hex(dest, hex_digits / 2u, src, hex_digits):
+				odbc_wchar2hex(dest, hex_digits / 2u, (const SQLWCHAR*) src, hex_digits);
+			if (res < 0) {
+				odbc_convert_err_set(&stmt->errs, (TDS_INT) res);
+				return SQL_ERROR;
+			}
 		}
 	} else if (len > 0) {
-		memcpy(curcol->column_data + curcol->column_cur_size, DataPtr, len);
+		memcpy(dest, DataPtr, len);
 	}
 
 	curcol->column_cur_size += len;

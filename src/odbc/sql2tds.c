@@ -516,6 +516,7 @@ odbc_sql2tds(TDS_STMT * stmt, const struct _drecord *drec_ixd, const struct _dre
 	/* fill data with SQLPutData */
 	if (need_data) {
 		curcol->column_cur_size = 0;
+		curcol->column_text_sqlputdatainfo = 0;
 		return SQL_NEED_DATA;
 	}
 
