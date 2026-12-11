@@ -90,7 +90,7 @@ TESTS =	\
 	offset_ptr$(EXEEXT) \
 	trigger_count$(EXEEXT) \
 	moreresults_error$(EXEEXT) \
-	dae_integer$(EXEEXT) \
+	data_at_exec$(EXEEXT) \
 	$(NULL)
 
 check_PROGRAMS	=	$(TESTS)
@@ -188,7 +188,7 @@ reexec_SOURCES = reexec.c
 offset_ptr_SOURCES = offset_ptr.c
 trigger_count_SOURCES = trigger_count.c
 moreresults_error_SOURCES = moreresults_error.c
-dae_integer_SOURCES = dae_integer.c
+data_at_exec_SOURCES = data_at_exec.c
 
 noinst_LIBRARIES = libcommon.a
 libcommon_a_SOURCES = common.c common.h c2string.c parser.c parser.h \

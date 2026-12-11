@@ -654,7 +654,7 @@ ODBCTEST_NAMES = \
 	connection_string_parse const_params convert_error \
 	copydesc cursor1 cursor2 cursor3 \
 	cursor4 cursor5 cursor6 cursor7 \
-	data date descrec describecol \
+	data data_at_exec date descrec describecol \
 	describecol2 describeparam earlybind empty_query \
 	error freeclose funccall \
 	genparams getdata hidden insert_speed \

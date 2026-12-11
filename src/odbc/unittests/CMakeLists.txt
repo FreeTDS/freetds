@@ -37,6 +37,7 @@ set(tests
 	offset_ptr
 	trigger_count
 	moreresults_error
+	data_at_exec
 )
 
 if(WIN32)
