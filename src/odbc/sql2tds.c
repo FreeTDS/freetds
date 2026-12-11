@@ -585,6 +585,19 @@ odbc_convert_param(TDS_STMT * stmt, const struct _drecord *drec_ixd, TDSCOLUMN *
 		src_type = SYBVARCHAR;
 	}
 
+	/* Like MS drivers, do not accept empty or blank strings for non character or binary types */
+	if (is_char_type(src_type) && !is_char_type(dest_type) && !is_binary_type(dest_type)) {
+		int i;
+
+		for (i = 0; i < len && src[i] == ' '; ++i)
+			continue;
+		if (i >= len) {
+			free(converted_src);
+			odbc_errs_add(&stmt->errs, "22018", NULL);
+			return SQL_ERROR;
+		}
+	}
+
 	dest = curcol->column_data;
 	switch ((TDS_SERVER_TYPE) dest_type) {
 	case SYBCHAR:
