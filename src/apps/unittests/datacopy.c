@@ -85,7 +85,7 @@ datacopy(const char *options)
 static void
 check_rows(const char *expected)
 {
-	char *output = tsql_out("SELECT id, name FROM datacopy_dst ORDER BY id\n");
+	char *output = tsql_out("SELECT id, name, nname FROM datacopy_dst ORDER BY id\n");
 
 	normalize_spaces(output);
 	if (strstr(output, expected) == NULL) {
@@ -107,21 +107,21 @@ TEST_MAIN()
 		return 1;
 
 	tsql(clean);
-	tsql(NOINDENT("CREATE TABLE datacopy_src(id INT NOT NULL, name VARCHAR(20) NULL)\n")
-	     NOINDENT("INSERT INTO datacopy_src VALUES(1, 'one')\n")
-	     NOINDENT("INSERT INTO datacopy_src VALUES(2, NULL)\n"));
+	tsql(NOINDENT("CREATE TABLE datacopy_src(id INT NOT NULL, name VARCHAR(20) NULL, nname NVARCHAR(20) NULL)\n")
+	     NOINDENT("INSERT INTO datacopy_src VALUES(1, 'one', 'uno')\n")
+	     NOINDENT("INSERT INTO datacopy_src VALUES(2, NULL, NULL)\n"));
 
 	/* create destination table */
 	datacopy("-c dbo");
-	check_rows("id name 1 one 2 NULL");
+	check_rows("id name nname 1 one uno 2 NULL NULL");
 
 	/* append to existing rows */
 	datacopy("-a");
-	check_rows("id name 1 one 1 one 2 NULL 2 NULL");
+	check_rows("id name nname 1 one uno 1 one uno 2 NULL NULL 2 NULL NULL");
 
 	/* replace existing rows */
 	datacopy("-t");
-	check_rows("id name 1 one 2 NULL");
+	check_rows("id name nname 1 one uno 2 NULL NULL");
 
 	tsql(clean);
 

@@ -363,6 +363,10 @@ login_to_databases(const BCPPARAMDATA *pdata, DBPROCESS **dbsrc, DBPROCESS **dbd
 		DBSETLDBNAME(slogin, pdata->src.db);
 	DBSETLAPP(slogin, "Migrate Data");
 
+	/* use UTF-8 for both connections to not lose characters, whatever the locale is */
+	DBSETLCHARSET(slogin, "UTF-8");
+	DBSETLCHARCONV(slogin, TRUE);
+
 	/* if packet size specified, set in login record */
 
 	if (pdata->pflag && pdata->packetsize > 0) {
@@ -387,6 +391,8 @@ login_to_databases(const BCPPARAMDATA *pdata, DBPROCESS **dbsrc, DBPROCESS **dbd
 	if (pdata->dest.db)
 		DBSETLDBNAME(dlogin, pdata->dest.db);
 	DBSETLAPP(dlogin, "Migrate Data");
+	DBSETLCHARSET(dlogin, "UTF-8");
+	DBSETLCHARCONV(dlogin, TRUE);
 
 	/* Enable bulk copy for this connection. */
 
