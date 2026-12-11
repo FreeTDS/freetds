@@ -1470,6 +1470,7 @@ _bcp_read_hostfile(DBPROCESS *dbproc, TDSFILESTREAM *stream, bool *row_error, bo
 			} else {
 				TDSRET rc;
 				TDS_SERVER_TYPE desttype;
+				TDSICONV *conv = NULL;
 				bool truncated;
 				const void *src = coldata;
 				TDS_NUMERIC num;
@@ -1485,11 +1486,17 @@ _bcp_read_hostfile(DBPROCESS *dbproc, TDSFILESTREAM *stream, bool *row_error, bo
 				}
 
 				/*
-				 * _bcp_convert_in truncates data too long for the server column.
-				 * Text data were already converted to server encoding reading the file.
+				 * Character data with a terminator were already converted to server
+				 * encoding reading the file, other character and binary data are
+				 * copied as they are. Data of other types are converted to
+				 * characters by tds_convert so they need to be encoded.
 				 */
+				if (!is_char_type(hostcol->datatype) && !is_binary_type(hostcol->datatype))
+					conv = bcpcol->char_conv;
+
+				/* _bcp_convert_in truncates data too long for the server column */
 				rc = _bcp_convert_in(dbproc, hostcol->datatype, src, collen,
-						     desttype, bcpcol, NULL, &truncated);
+						     desttype, bcpcol, conv, &truncated);
 				if (truncated) {
 					tdsdump_log(TDS_DBG_INFO1,
 						    "Warning: _bcp_read_hostfile: %d bytes at offset 0x%" PRIx64
