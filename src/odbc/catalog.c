@@ -277,8 +277,8 @@ odbc_upper_column_names(TDS_STMT *stmt)
 	}
 }
 
-SQLRETURN ODBC_PUBLIC ODBC_API
-SQLGetTypeInfo(SQLHSTMT hstmt, SQLSMALLINT fSqlType)
+static SQLRETURN
+odbc_SQLGetTypeInfo(SQLHSTMT hstmt, SQLSMALLINT fSqlType)
 {
 	SQLRETURN res;
 	TDSSOCKET *tds;
@@ -387,11 +387,21 @@ redo:
 	ODBC_EXIT(stmt, res);
 }
 
+SQLRETURN ODBC_PUBLIC ODBC_API
+SQLGetTypeInfo(SQLHSTMT hstmt, SQLSMALLINT fSqlType)
+{
+	return odbc_SQLGetTypeInfo(hstmt, fSqlType);
+}
+
 #ifdef ENABLE_ODBC_WIDE
+/*
+ * Do not call SQLGetTypeInfo: with a driver manager that name can resolve
+ * to the driver manager function instead of ours.
+ */
 SQLRETURN ODBC_PUBLIC ODBC_API
 SQLGetTypeInfoW(SQLHSTMT hstmt, SQLSMALLINT fSqlType)
 {
-	return SQLGetTypeInfo(hstmt, fSqlType);
+	return odbc_SQLGetTypeInfo(hstmt, fSqlType);
 }
 #endif
 
