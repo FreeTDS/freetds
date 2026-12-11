@@ -980,6 +980,12 @@ SQLMoreResults(SQLHSTMT hstmt)
 				param_status = SQL_PARAM_SUCCESS;
 				break;
 			}
+			/*
+			 * The DONEPROC of the internal procedure (like sp_execute)
+			 * without a count does not start a new result set
+			 */
+			if (result_type == TDS_DONEPROC_RESULT && !in_row && stmt->row_count == TDS_NO_COUNT)
+				break;
 			odbc_populate_ird(stmt);
 			ODBC_EXIT_(stmt);
 			break;
