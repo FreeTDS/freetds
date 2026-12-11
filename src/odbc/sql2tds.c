@@ -281,13 +281,9 @@ odbc_sql2tds(TDS_STMT * stmt, const struct _drecord *drec_ixd, const struct _dre
 	TDS_DBC * dbc = stmt->dbc;
 	TDSCONNECTION * conn = dbc->tds_socket->conn;
 	TDS_SERVER_TYPE dest_type, src_type;
-	int sql_src_type, res;
-	CONV_RESULT ores;
-	TDSBLOB *blob;
-	char *src, *converted_src;
-	unsigned char *dest;
+	int sql_src_type;
+	char *src;
 	int len;
-	ODBC_CONVERT_BUF convert_buf;
 	SQLLEN sql_len;
 	size_t size;
 	bool need_data = false;
@@ -465,35 +461,8 @@ odbc_sql2tds(TDS_STMT * stmt, const struct _drecord *drec_ixd, const struct _dre
 	default:
 		len = sql_len;
 		if (sql_len < 0) {
-			/* test for SQL_C_CHAR/SQL_C_BINARY */
-			switch (sql_src_type) {
-			case SQL_C_CHAR:
-			case SQL_C_WCHAR:
-			case SQL_C_BINARY:
-				break;
-			default:
-				odbc_errs_add(&stmt->errs, "HY090", NULL);
-				return SQL_ERROR;
-			}
 			len = SQL_LEN_DATA_AT_EXEC(sql_len);
 			need_data = true;
-
-			/* dynamic length allowed only for variable fields */
-			switch (drec_ixd->sql_desc_concise_type) {
-			case SQL_CHAR:
-			case SQL_VARCHAR:
-			case SQL_LONGVARCHAR:
-			case SQL_WCHAR:
-			case SQL_WVARCHAR:
-			case SQL_WLONGVARCHAR:
-			case SQL_BINARY:
-			case SQL_VARBINARY:
-			case SQL_LONGVARBINARY:
-				break;
-			default:
-				odbc_errs_add(&stmt->errs, "HY090", NULL);
-				return SQL_ERROR;
-			}
 		}
 	}
 
@@ -555,6 +524,40 @@ odbc_sql2tds(TDS_STMT * stmt, const struct _drecord *drec_ixd, const struct _dre
 		return SQL_ERROR;
 	}
 
+	if (dest_type == SYBMSTABLE) {
+		src = drec_ixd->sql_desc_data_ptr;
+		curcol->column_cur_size = sizeof(TDS_TVP);
+		return odbc_convert_table(stmt, (SQLTVP *) src, (TDS_TVP *) curcol->column_data,
+					  drec_axd->sql_desc_octet_length_ptr == NULL ? 1 : *drec_axd->sql_desc_octet_length_ptr);
+	}
+
+	return odbc_convert_param(stmt, drec_ixd, curcol, sql_src_type, src_type, dest_type, src, len);
+}
+
+/**
+ * Convert a parameter value to libTDS format
+ * @param stmt         ODBC statement
+ * @param drec_ixd     IRD or IPD record of destination
+ * @param curcol       destination column
+ * @param sql_src_type ODBC C type of the source
+ * @param src_type     server type of the source
+ * @param dest_type    server type of the destination
+ * @param src          source data
+ * @param len          source length, in bytes
+ * @return SQL_SUCCESS or SQL_ERROR
+ */
+SQLRETURN
+odbc_convert_param(TDS_STMT * stmt, const struct _drecord *drec_ixd, TDSCOLUMN *curcol, int sql_src_type,
+		   TDS_SERVER_TYPE src_type, TDS_SERVER_TYPE dest_type, const char *src, int len)
+{
+	TDS_DBC * dbc = stmt->dbc;
+	int res;
+	CONV_RESULT ores;
+	TDSBLOB *blob;
+	char *converted_src;
+	unsigned char *dest;
+	ODBC_CONVERT_BUF convert_buf;
+
 	/* convert special parameters (not libTDS compatible) */
 	switch (src_type) {
 	case SYBMSDATETIME2:
@@ -575,7 +578,7 @@ odbc_sql2tds(TDS_STMT * stmt, const struct _drecord *drec_ixd, const struct _dre
 
 	converted_src = NULL;
 	if (sql_src_type == SQL_C_WCHAR) {
-		converted_src = src = odbc_wstr2str(stmt, src, &len);
+		src = converted_src = odbc_wstr2str(stmt, src, &len);
 		if (!src)
 			/* TODO add proper error */
 			return SQL_ERROR;
@@ -653,12 +656,6 @@ odbc_sql2tds(TDS_STMT * stmt, const struct _drecord *drec_ixd, const struct _dre
 	case SYB5BIGDATETIME:
 		res = tds_convert(dbc->env->tds_ctx, src_type, src, len, dest_type, (CONV_RESULT*) dest);
 		break;
-	case SYBMSTABLE:
-		free(converted_src);
-		src = drec_ixd->sql_desc_data_ptr;
-		curcol->column_cur_size = sizeof(TDS_TVP);
-		return odbc_convert_table(stmt, (SQLTVP *) src, (TDS_TVP *) dest,
-					  drec_axd->sql_desc_octet_length_ptr == NULL ? 1 : *drec_axd->sql_desc_octet_length_ptr);
 	default:
 	case SYBVOID:
 	case SYBVARIANT:

@@ -298,6 +298,7 @@ continue_parse_prepared_query(struct _hstmt *stmt, SQLPOINTER DataPtr, SQLLEN St
 	TDSCOLUMN *curcol;
 	TDSBLOB *blob;
 	int sql_src_type;
+	TDS_SERVER_TYPE dest_type;
 
 	assert(stmt);
 
@@ -317,8 +318,6 @@ continue_parse_prepared_query(struct _hstmt *stmt, SQLPOINTER DataPtr, SQLLEN St
 	blob = NULL;
 	if (is_blob_col(curcol))
 		blob = (TDSBLOB *) curcol->column_data;
-	assert(curcol->column_cur_size <= curcol->column_size);
-	need_bytes = curcol->column_size - curcol->column_cur_size;
 
 	if (DataPtr == NULL) {
 		switch(StrLen_or_Ind) {
@@ -363,6 +362,30 @@ continue_parse_prepared_query(struct _hstmt *stmt, SQLPOINTER DataPtr, SQLLEN St
 		len = StrLen_or_Ind;
 		break;
 	}
+
+	/*
+	 * Like MS drivers, allow to send data in pieces only for character
+	 * or binary data to character or binary types. Otherwise convert
+	 * the single piece directly.
+	 */
+	dest_type = tds_get_conversion_type(curcol->column_type, curcol->column_size);
+	if ((sql_src_type != SQL_C_CHAR && sql_src_type != SQL_C_WCHAR && sql_src_type != SQL_C_BINARY)
+	    || (!is_char_type(dest_type) && !is_binary_type(dest_type))) {
+		/* column_cur_size is 0 until some data is received */
+		if (curcol->column_cur_size != 0) {
+			odbc_errs_add(&stmt->errs, "HY019", NULL);
+			return SQL_ERROR;
+		}
+		if (StrLen_or_Ind == SQL_NULL_DATA) {
+			curcol->column_cur_size = -1;
+			return SQL_SUCCESS;
+		}
+		return odbc_convert_param(stmt, drec_ipd, curcol, sql_src_type, odbc_c_to_server_type(sql_src_type),
+					  dest_type, (const char *) DataPtr, (int) len);
+	}
+
+	assert(curcol->column_cur_size <= curcol->column_size);
+	need_bytes = curcol->column_size - curcol->column_cur_size;
 
 	if (!blob && len > need_bytes) {
 		odbc_errs_add(&stmt->errs, "22001", NULL);

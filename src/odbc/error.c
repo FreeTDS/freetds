@@ -124,6 +124,7 @@ static const struct s_SqlMsgMap SqlMsgMap[] = {
 	ODBCERR("HY016", "Cannot modify an implementation row descriptor"),
 	ODBCERR("HY017", "Invalid use of an automatically allocated descriptor handle"),
 	ODBCERR("HY018", "Server declined cancel request"),
+	ODBCERR("HY019", "Non-character and non-binary data sent in pieces"),
 	ODBCERR("HY021", "Inconsistent descriptor information"),
 	ODBCERR("HY024", "Invalid attribute value"),
 	ODBCERR("HY090", "Invalid string or buffer length"),
