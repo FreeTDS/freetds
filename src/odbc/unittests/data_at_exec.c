@@ -39,11 +39,46 @@ test_char_to_integer(void)
 	odbc_command("DROP TABLE #dae_integer");
 }
 
+/*
+ * Verify that SQL_C_CHAR input can be supplied to an SQL_VARCHAR
+ * parameter through the Data-At-Execution protocol.
+ */
+static void
+test_char_to_varchar(void)
+{
+	SQLLEN ind = SQL_LEN_DATA_AT_EXEC(4);
+	char token_value;
+	SQLPOINTER token = &token_value;
+	SQLPOINTER returned_token = NULL;
+
+	odbc_command("CREATE TABLE #dae_varchar (vc VARCHAR(20) NOT NULL)");
+	odbc_command("INSERT INTO #dae_varchar VALUES ('test')");
+
+	CHKPrepare(T("SELECT vc FROM #dae_varchar WHERE vc = ?"), SQL_NTS, "S");
+	CHKBindParameter(1, SQL_PARAM_INPUT, SQL_C_CHAR, SQL_VARCHAR, 20, 0, token, 4, &ind, "S");
+	CHKExecute("Ne");
+
+	CHKParamData(&returned_token, "Ne");
+	if (returned_token != token) {
+		fprintf(stderr, "Unexpected parameter token: expected %p, got %p\n", token, returned_token);
+		exit(1);
+	}
+	CHKPutData("test", 4, "S");
+
+	CHKParamData(&returned_token, "S");
+	CHKFetch("S");
+	CHKFetch("No");
+	odbc_reset_statement();
+
+	odbc_command("DROP TABLE #dae_varchar");
+}
+
 TEST_MAIN()
 {
 	odbc_connect();
 
 	test_char_to_integer();
+	test_char_to_varchar();
 
 	odbc_disconnect();
 	printf("Done.\n");
