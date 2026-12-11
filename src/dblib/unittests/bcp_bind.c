@@ -1,7 +1,7 @@
 /*
  * Purpose: Test bcp_bind argument checks, results were compared with Sybase library (DBVERSION_100)
  * and MS ODBC bcp functions
- * Functions: bcp_bind bcp_done bcp_init bcp_sendrow
+ * Functions: bcp_bind bcp_colfmt bcp_columns bcp_done bcp_exec bcp_init bcp_sendrow
  */
 
 #include "common.h"
@@ -118,6 +118,38 @@ test(const test_case *t)
 
 	if (t->result && strcmp(read_back(t->table), t->result) != 0) {
 		fprintf(stderr, "line %d: wrong result '%s' expected '%s'\n", t->line, read_back(t->table), t->result);
+		exit(1);
+	}
+}
+
+/* load a single value from a native file, data must be converted to the encoding of the column */
+static void
+test_file(const char *table, int type, const void *value, size_t len, const char *expected)
+{
+	static const char file_name[] = "bcp_bind.dat";
+	char sql[64];
+	DBINT rows = 0;
+	FILE *f;
+
+	printf("Test file, table %s type %d\n", table, type);
+
+	sprintf(sql, "truncate table %s", table);
+	exec_sql(sql);
+
+	f = fopen(file_name, "wb");
+	assert(f);
+	assert(fwrite(value, 1, len, f) == len);
+	fclose(f);
+
+	assert(bcp_init(dbproc, table, file_name, NULL, DB_IN) == SUCCEED);
+	assert(bcp_columns(dbproc, 1) == SUCCEED);
+	assert(bcp_colfmt(dbproc, 1, type, 0, -1, NULL, 0, 1) == SUCCEED);
+	assert(bcp_exec(dbproc, &rows) == SUCCEED);
+	assert(rows == 1);
+	unlink(file_name);
+
+	if (strcmp(read_back(table), expected) != 0) {
+		fprintf(stderr, "file type %d: wrong result '%s' expected '%s'\n", type, read_back(table), expected);
 		exit(1);
 	}
 }
@@ -302,6 +334,10 @@ TEST_MAIN()
 	if (dbtds(dbproc) >= DBTDS_7_0)
 		test_conv_option(login);
 	dbloginfree(login);
+
+	test_file("bcp_bind_str", SYBINT4, &int_value, sizeof(int_value), "123456");
+	test_file("bcp_bind_nstr", SYBINT4, &int_value, sizeof(int_value), "123456");
+	test_file("bcp_bind_nstr", SYBFLT8, &flt_value, sizeof(flt_value), "1234");
 
 	exec_sql("drop table bcp_bind_int");
 	exec_sql("drop table bcp_bind_str");
