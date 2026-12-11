@@ -50,6 +50,14 @@ int test_main(int argc, char **argv);
 
 #define TEST_MAIN() int test_main(int argc TDS_UNUSED, char **argv TDS_UNUSED)
 
+/*
+ * Keep a string on its own line, GNU indent would join adjacent string
+ * literals.  Use it to split long strings like SQL commands, for instance
+ *   odbc_command(NOINDENT("SELECT *\n")
+ *		  NOINDENT("FROM tab"));
+ */
+#define NOINDENT(s) s
+
 typedef struct
 {
 	char server[512];
