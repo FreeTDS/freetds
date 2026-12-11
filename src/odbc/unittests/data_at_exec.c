@@ -5,6 +5,37 @@
 #include "common.h"
 
 /*
+ * Execute the prepared statement passing a SQL_C_CHAR value for a
+ * SQL_INTEGER parameter using DAE, the query must return a row.
+ * Data for a SQL_INTEGER parameter cannot be sent in pieces so
+ * the value is sent with a single SQLPutData().
+ */
+static void
+execute_char_integer(const char *value)
+{
+	SQLLEN len = (SQLLEN) strlen(value);
+	SQLLEN ind = SQL_LEN_DATA_AT_EXEC(len);
+	char token_value;
+	SQLPOINTER token = &token_value;
+	SQLPOINTER returned_token = NULL;
+
+	CHKBindParameter(1, SQL_PARAM_INPUT, SQL_C_CHAR, SQL_INTEGER, 10, 0, token, len, &ind, "S");
+	CHKExecute("Ne");
+	CHKParamData(&returned_token, "Ne");
+	if (returned_token != token) {
+		fprintf(stderr, "Unexpected parameter token: expected %p, got %p\n", token, returned_token);
+		exit(1);
+	}
+
+	CHKPutData((SQLPOINTER) value, len, "S");
+
+	CHKParamData(&returned_token, "S");
+	CHKFetch("S");
+	CHKFetch("No");
+	CHKFreeStmt(SQL_CLOSE, "S");
+}
+
+/*
  * PDO_ODBC binds integer parameters using:
  *
  *   ValueType      = SQL_C_CHAR
@@ -19,21 +50,26 @@
 static void
 test_char_to_integer(void)
 {
-	SQLLEN ind;
-	SQLPOINTER token = ((char *) 0) + 0xdeadbeef;
-
 	odbc_command("CREATE TABLE #dae_integer (id INT NOT NULL PRIMARY KEY)");
 	odbc_command("INSERT INTO #dae_integer VALUES (1)");
+	odbc_command("INSERT INTO #dae_integer VALUES (1234)");
+	odbc_command("INSERT INTO #dae_integer VALUES (-2147483648)");
 
-	ind = SQL_LEN_DATA_AT_EXEC(1);
 	CHKPrepare(T("SELECT id FROM #dae_integer WHERE id = ?"), SQL_NTS, "S");
-	CHKBindParameter(1, SQL_PARAM_INPUT, SQL_C_CHAR, SQL_INTEGER, 10, 0, token, 1, &ind, "S");
-	CHKExecute("Ne");
-	CHKParamData(&token, "Ne");
-	CHKPutData("1", 1, "S");
-	CHKParamData(&token, "S");
-	CHKFetch("S");
-	CHKFetch("No");
+	execute_char_integer("1");
+
+	/* Executing again must not retain data from the previous execution. */
+	execute_char_integer("1234");
+
+	/*
+	 * SQL_LEN_DATA_AT_EXEC describes the source data, not the converted
+	 * value, 11 characters are converted to a four-byte integer.
+	 */
+	execute_char_integer("-2147483648");
+
+	/* Rebind after SQL_RESET_PARAMS. */
+	CHKFreeStmt(SQL_RESET_PARAMS, "S");
+	execute_char_integer("1234");
 	odbc_reset_statement();
 
 	odbc_command("DROP TABLE #dae_integer");
@@ -335,6 +371,41 @@ test_long_to_integer(void)
 	odbc_command("DROP TABLE #dae_integer_long");
 }
 
+/* Multiple DAE parameters requiring conversion are supplied in sequence. */
+static void
+test_multiple_params(void)
+{
+	SQLLEN ind1 = SQL_LEN_DATA_AT_EXEC(4), ind2 = SQL_LEN_DATA_AT_EXEC(4);
+	char token_value1, token_value2;
+	SQLPOINTER token1 = &token_value1;
+	SQLPOINTER token2 = &token_value2;
+	SQLPOINTER returned_token = NULL;
+
+	CHKPrepare(T("SELECT 1 WHERE ? = 1234 AND ? = 5678"), SQL_NTS, "S");
+	CHKBindParameter(1, SQL_PARAM_INPUT, SQL_C_CHAR, SQL_INTEGER, 10, 0, token1, 4, &ind1, "S");
+	CHKBindParameter(2, SQL_PARAM_INPUT, SQL_C_CHAR, SQL_INTEGER, 10, 0, token2, 4, &ind2, "S");
+	CHKExecute("Ne");
+
+	CHKParamData(&returned_token, "Ne");
+	if (returned_token != token1) {
+		fprintf(stderr, "Unexpected first parameter token: expected %p, got %p\n", token1, returned_token);
+		exit(1);
+	}
+	CHKPutData("1234", 4, "S");
+
+	CHKParamData(&returned_token, "Ne");
+	if (returned_token != token2) {
+		fprintf(stderr, "Unexpected second parameter token: expected %p, got %p\n", token2, returned_token);
+		exit(1);
+	}
+	CHKPutData("5678", 4, "S");
+
+	CHKParamData(&returned_token, "S");
+	CHKFetch("S");
+	CHKFetch("No");
+	odbc_reset_statement();
+}
+
 TEST_MAIN()
 {
 	odbc_connect();
@@ -348,6 +419,7 @@ TEST_MAIN()
 	test_varbinary();
 	test_wvarchar();
 	test_long_to_integer();
+	test_multiple_params();
 
 	odbc_disconnect();
 	printf("Done.\n");
