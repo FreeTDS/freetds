@@ -1309,6 +1309,11 @@ RETCODE dbsetlversion (LOGINREC * login, BYTE version);
 #define DBSETLENCRYPTION(x, y)  dbsetlname((x), (y), DBSETENCRYPTION)
 #define DBSETPORT 		1006
 #define DBSETLPORT(x,y) 	dbsetlshort((x), (y), DBSETPORT)
+/*
+ * Convert character data between client and server character sets.
+ * Required to convert data passed to bcp_bind and any data using TDS 5.0 (Sybase).
+ * Disabled by default, programs could handle different character sets by themselves.
+ */
 #define DBSETCHARCONV		1007
 #define DBSETLCHARCONV(x, y)	dbsetlbool((x), (y), DBSETCHARCONV)
 
