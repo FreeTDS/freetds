@@ -831,7 +831,7 @@ int dbnumalts(DBPROCESS * dbproc, int computeid);
 int dbnumcols(DBPROCESS * dbproc);
 int dbnumcompute(DBPROCESS * dbprocess);
 int dbnumrets(DBPROCESS * dbproc);
-DBPROCESS *tdsdbopen(LOGINREC * login, const char *server, int msdblib);
+DBPROCESS *tdsdbopen(LOGINREC * login, const char *server, int flags);
 DBPROCESS *dbopen(LOGINREC * login, const char *server);
 
 /* pivot functions */

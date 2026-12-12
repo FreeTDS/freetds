@@ -151,7 +151,7 @@ struct tds_dblib_dbprocess
 	DB_DBHNDLINTR_FUNC hndlintr;
 
 	/** boolean use ms behaviour */
-	int msdblib;
+	bool msdblib;
 
 	int ntimeouts;
 

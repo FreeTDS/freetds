@@ -1195,6 +1195,7 @@ init_dboptions(void)
  * namespace conflicts with other database libraries that use the same function name.  
  * \param login \c LOGINREC* carrying the account information.
  * \param server name of the dataserver to connect to.  
+ * \param flags combination of 1 (Microsoft behaviour).
  * \return valid pointer on successful login.  
  * \retval NULL insufficient memory, unable to connect for any reason.
  * \sa dbopen()
@@ -1202,8 +1203,9 @@ init_dboptions(void)
  * \todo separate error messages for \em no-such-server and \em no-such-user. 
  */
 DBPROCESS *
-tdsdbopen(LOGINREC * login, const char *server, int msdblib)
+tdsdbopen(LOGINREC * login, const char *server, int flags)
 {
+	const bool msdblib = (flags & 1) != 0;
 	DBPROCESS *dbproc = NULL;
 	TDSCONTEXT *tds_ctx = NULL;
 	TDSLOGIN *connection;
