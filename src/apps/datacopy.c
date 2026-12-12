@@ -40,6 +40,7 @@
 #include <freetds/bool.h>
 #include <freetds/time.h>
 #include <freetds/sysdep_private.h>
+#include <freetds/utils.h>
 #include <freetds/utils/path.h>
 
 #if HAVE_LOCALE_H
@@ -147,20 +148,30 @@ main(int argc, char **argv)
 	return 0;
 }
 
-static char *
-gets_alloc(void)
+static void
+gets_alloc(char **dest)
 {
 	char reply[256];
-	char *p = NULL;
 
+	free(*dest);
 	if (fgets(reply, sizeof(reply), stdin) != NULL) {
-		p = strchr(reply, '\n');
+		char *p = strchr(reply, '\n');
+
 		if (p)
 			*p = 0;
-		p = strdup(reply);
+		*dest = xstrdup(reply);
+		memset(reply, 0, sizeof(reply));
+		return;
 	}
-	memset(reply, 0, sizeof(reply));
-	return p;
+	fprintf(stderr, "datacopy: failed to read setting.\n");
+	exit(1);
+}
+
+static void
+dup_str(char **dest, char *src)
+{
+	free(*dest);
+	*dest = xstrdup(src);
 }
 
 static bool
@@ -171,33 +182,33 @@ process_objectinfo(OBJECTINFO *oi, char *arg, const char *prompt)
 	tok = strsep(&arg, "/");
 	if (!tok)
 		return false;
-	oi->server = strdup(tok);
+	dup_str(&oi->server, tok);
 
 	tok = strsep(&arg, "/");
 	if (!tok)
 		return false;
-	oi->user = strdup(tok);
+	dup_str(&oi->user, tok);
 
 	tok = strsep(&arg, "/");
 	if (!tok)
 		return false;
 	if (strcmp(tok, "-") == 0) {
 		printf("%s", prompt);
-		oi->pass = gets_alloc();
+		gets_alloc(&oi->pass);
 	} else {
-		oi->pass = strdup(tok);
+		dup_str(&oi->pass, tok);
 		memset(tok, '*', strlen(tok));
 	}
 
 	tok = strsep(&arg, "/");
 	if (!tok)
 		return false;
-	oi->db = strdup(tok);
+	dup_str(&oi->db, tok);
 
 	tok = strsep(&arg, "/");
 	if (!tok)
 		return false;
-	oi->dbobject = strdup(tok);
+	dup_str(&oi->dbobject, tok);
 
 	return true;
 }
@@ -236,7 +247,7 @@ process_parameters(int argc, char **argv, BCPPARAMDATA *pdata)
 				fprintf(stderr, "Invalid owner specified.\n");
 				return false;
 			}
-			pdata->owner = strdup(optarg);
+			dup_str(&pdata->owner, optarg);
 			break;
 		case 'd':
 			tdsdump_open("stderr");
@@ -279,38 +290,38 @@ process_parameters(int argc, char **argv, BCPPARAMDATA *pdata)
 
 		printf("\nNo [-S]ource information supplied.\n\n");
 		printf("Enter Server   : ");
-		pdata->src.server = gets_alloc();
+		gets_alloc(&pdata->src.server);
 
 		printf("Enter Login    : ");
-		pdata->src.user = gets_alloc();
+		gets_alloc(&pdata->src.user);
 
 		printf("Enter Password : ");
-		pdata->src.pass = gets_alloc();
+		gets_alloc(&pdata->src.pass);
 
 		printf("Enter Database : ");
-		pdata->src.db = gets_alloc();
+		gets_alloc(&pdata->src.db);
 
 		printf("Enter Table    : ");
-		pdata->src.dbobject = gets_alloc();
+		gets_alloc(&pdata->src.dbobject);
 	}
 
 	if (!pdata->Dflag) {
 
 		printf("\nNo [-D]estination information supplied.\n\n");
 		printf("Enter Server   : ");
-		pdata->dest.server = gets_alloc();
+		gets_alloc(&pdata->dest.server);
 
 		printf("Enter Login    : ");
-		pdata->dest.user = gets_alloc();
+		gets_alloc(&pdata->dest.user);
 
 		printf("Enter Password : ");
-		pdata->dest.pass = gets_alloc();
+		gets_alloc(&pdata->dest.pass);
 
 		printf("Enter Database : ");
-		pdata->dest.db = gets_alloc();
+		gets_alloc(&pdata->dest.db);
 
 		printf("Enter Table    : ");
-		pdata->dest.dbobject = gets_alloc();
+		gets_alloc(&pdata->dest.dbobject);
 	}
 
 	return true;
