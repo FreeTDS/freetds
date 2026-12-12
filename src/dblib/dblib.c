@@ -955,6 +955,9 @@ dbsetlbool(LOGINREC * login, int value, int which)
 	case DBSETDELEGATION:
 		login->tds_login->gssapi_use_delegation = b_value;
 		return SUCCEED;
+	case DBSETCHARCONV:
+		login->convert_char = b_value;
+		return SUCCEED;
 	case DBSETENCRYPT:
 	case DBSETLABELED:
 	default:
@@ -1230,6 +1233,7 @@ tdsdbopen(LOGINREC * login, const char *server, int msdblib)
 	if ((dbproc = tds_new0(DBPROCESS, 1)) == NULL)
 		goto memory_error;
 	dbproc->msdblib = msdblib;
+	dbproc->convert_char = login->convert_char;
 
 	dbproc->dbopts = init_dboptions();
 	if (dbproc->dbopts == NULL)
@@ -1243,6 +1247,14 @@ tdsdbopen(LOGINREC * login, const char *server, int msdblib)
 	if (!tds_set_server(login->tds_login, server))
 		goto memory_error;
 	tdsdump_log(TDS_DBG_FUNC, "tdsdbopen: tds_set_server(%p, \"%s\")\n", login->tds_login, server);
+
+	/*
+	 * Do not use "DB-Library", Sybase does not report its character set to
+	 * it so we would not be able to convert data.
+	 * Set it every time as login can be used for multiple connections.
+	 */
+	if (!tds_set_library(login->tds_login, dbproc->convert_char ? "TDS-Library" : "DB-Library"))
+		goto memory_error;
 
 	tds_mutex_lock(&dblib_mutex);
 	tds_ctx = dblib_get_tds_ctx();
