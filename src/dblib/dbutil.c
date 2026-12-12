@@ -75,6 +75,14 @@ _dblib_handle_info_message(const TDSCONTEXT * tds_ctx, TDSSOCKET * tds, TDSMESSA
 	tdsdump_log(TDS_DBG_FUNC, "_dblib_handle_info_message(%p, %p, %p)\n", tds_ctx, tds, msg);
 	tdsdump_log(TDS_DBG_FUNC, "msgno %d: \"%s\"\n", msg->msgno, msg->message);
 
+	/*
+	 * Ignore "Changed client character set setting to ...".
+	 * Sybase sends it to report its character set, libTDS does the conversion
+	 * so the character set used by the application does not change.
+	 */
+	if (dbproc && dbproc->convert_char && msg->msgno == 5704)
+		return TDS_SUCCESS;
+
 	/* 
 	 * Check to see if the user supplied a function, else ignore the message. 
 	 */

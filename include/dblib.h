@@ -44,6 +44,7 @@ struct tds_dblib_loginrec
 {
 	TDSLOGIN *tds_login;
 	bool network_auth;
+	bool convert_char;
 };
 
 struct dblib_buffer_row;
@@ -152,6 +153,9 @@ struct tds_dblib_dbprocess
 
 	/** boolean use ms behaviour */
 	bool msdblib;
+
+	/** convert character data between client and server */
+	bool convert_char;
 
 	int ntimeouts;
 

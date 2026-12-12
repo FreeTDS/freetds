@@ -1,5 +1,14 @@
 $Id$
 
+Summary of Changes in release 1.7
+--------------------------------------------
+User visible (not in a particular order):
+- DB-Library:
+  - Add `DBSETLCHARCONV` to convert data between client and server character
+    sets using TDS 5.0 (Sybase). By default data are sent and received without
+    any conversion, as in previous versions.
+
+
 Summary of Changes in release 1.6
 --------------------------------------------
 User visible (not in a particular order):

@@ -1309,6 +1309,8 @@ RETCODE dbsetlversion (LOGINREC * login, BYTE version);
 #define DBSETLENCRYPTION(x, y)  dbsetlname((x), (y), DBSETENCRYPTION)
 #define DBSETPORT 		1006
 #define DBSETLPORT(x,y) 	dbsetlshort((x), (y), DBSETPORT)
+#define DBSETCHARCONV		1007
+#define DBSETLCHARCONV(x, y)	dbsetlbool((x), (y), DBSETCHARCONV)
 
 RETCODE bcp_init(DBPROCESS * dbproc, const char *tblname, const char *hfile, const char *errfile, int direction);
 DBINT bcp_done(DBPROCESS * dbproc);
