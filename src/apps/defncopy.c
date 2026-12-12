@@ -664,19 +664,22 @@ parse_index_row(DBPROCESS *dbproc, PROCEDURE *procedure, char *create_index, con
 		fprimary = 1;
 		*p = '\0'; /* we don't care where it's located */
 		if ((p = strchr(index_description, ',')) != NULL)
-			*p = '\0'; /* we use only the first term (clustered/nonclustered) */
+			*p = '\0';	/* we use only the first term (clustered/nonclustered) */
 	} else {
 		/* reorder "unique" and "clustered" */
-		char nonclustered[] = "nonclustered", unique[] = "unique";
-		char *pclustering = nonclustered;
-		if (NULL == strstr(index_description, pclustering)) {
-			pclustering += 3;
-			if (NULL == strstr(index_description, pclustering))
-				*pclustering = '\0';
+		const char *clustering = "nonclustered";
+		const char *unique = "unique";
+
+		if (strstr(index_description, clustering) == NULL) {
+			clustering += 3;
+			if (strstr(index_description, clustering) == NULL)
+				clustering = "";
 		}
-		if (NULL == strstr(index_description, unique))
-			unique[0] = '\0';
-		sprintf(index_description, "%s %s", unique, pclustering);
+		if (strstr(index_description, unique) == NULL)
+			unique = "";
+		free(index_description);
+		ret = asprintf(&index_description, "%s %s", unique, clustering);
+		assert(ret >= 0);
 	}
 	/* Put it to a temporary variable; we'll print it after the CREATE TABLE statement. */
 	tmp_str = create_index;
