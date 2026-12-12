@@ -1089,7 +1089,7 @@ static TDSRET
 _bcp_convert_in(DBPROCESS *dbproc, TDS_SERVER_TYPE srctype, const void *src, TDS_UINT srclen,
 		TDS_SERVER_TYPE desttype, TDSCOLUMN *col, bool *truncated)
 {
-	bool variable = true;
+	bool variable;
 	CONV_RESULT cr, *p_cr;
 	TDS_INT len;
 	BCPCOLDATA *coldata = col->bcp_column_data;
@@ -1102,7 +1102,17 @@ _bcp_convert_in(DBPROCESS *dbproc, TDS_SERVER_TYPE srctype, const void *src, TDS
 		variable = false;
 		p_cr = (CONV_RESULT *) coldata->data;
 	} else {
+		variable = true;
 		p_cr = &cr;
+	}
+
+	/*
+	 * Conversion to numeric requires precision and scale of the result.
+	 * Set them every time as a failed conversion can change them.
+	 */
+	if (is_numeric_type(desttype)) {
+		p_cr->n.precision = col->column_prec;
+		p_cr->n.scale = col->column_scale;
 	}
 
 	len = tds_convert(dbproc->tds_socket->conn->tds_ctx, srctype, src, srclen, desttype, p_cr);
