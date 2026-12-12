@@ -693,6 +693,7 @@ main(int argc, char *argv[])
 	dbmsghandle(msg_handler);
 	dberrhandle(err_handler);
 	DBSETLAPP(login, "fisql");
+	DBSETLCHARCONV(login, TRUE);
 	if (username) {
 		DBSETLUSER(login, username);
 	}

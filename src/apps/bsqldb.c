@@ -984,6 +984,7 @@ get_login(int argc, char *argv[], OPTIONS *options)
 	}
 	
 	DBSETLAPP(login, options->appname);
+	DBSETLCHARCONV(login, TRUE);
 	
 	options->servername = getenv("DSQUERY");
 	
