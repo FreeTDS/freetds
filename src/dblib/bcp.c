@@ -1086,7 +1086,7 @@ _bcp_check_eof(DBPROCESS * dbproc, TDSFILESTREAM* stream, int icol)
  * \param truncated if not NULL, set to true if data were truncated, false otherwise.
  */
 static TDSRET
-_bcp_convert_in(DBPROCESS *dbproc, TDS_SERVER_TYPE srctype, const TDS_CHAR *src, TDS_UINT srclen,
+_bcp_convert_in(DBPROCESS *dbproc, TDS_SERVER_TYPE srctype, const void *src, TDS_UINT srclen,
 		TDS_SERVER_TYPE desttype, TDSCOLUMN *col, bool *truncated)
 {
 	bool variable = true;
@@ -1421,8 +1421,7 @@ _bcp_read_hostfile(DBPROCESS *dbproc, TDSFILESTREAM *stream, bool *row_error, bo
 				desttype = tds_get_conversion_type(bcpcol->column_type, bcpcol->column_size);
 
 				/* _bcp_convert_in truncates data too long for the server column */
-				rc = _bcp_convert_in(dbproc, hostcol->datatype, (const TDS_CHAR *) coldata, collen,
-						     desttype, bcpcol, &truncated);
+				rc = _bcp_convert_in(dbproc, hostcol->datatype, coldata, collen, desttype, bcpcol, &truncated);
 				if (truncated) {
 					tdsdump_log(TDS_DBG_INFO1,
 						    "Warning: _bcp_read_hostfile: %d bytes at offset 0x%" PRIx64
@@ -2409,7 +2408,7 @@ _bcp_get_col_data(TDSBCPINFO *bcpinfo, TDSCOLUMN *bindcol, int index TDS_UNUSED,
 	if (is_binary_type(coltype) && is_ascii_type(desttype))
 		coltype = SYBCHAR;
 
-	rc = _bcp_convert_in(dbproc, coltype, (const TDS_CHAR *) dataptr, collen, desttype, bindcol, NULL);
+	rc = _bcp_convert_in(dbproc, coltype, dataptr, collen, desttype, bindcol, NULL);
 	if (TDS_FAILED(rc))
 		return rc;
 	rtrim_bcpcol(bindcol);
