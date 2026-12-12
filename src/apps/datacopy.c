@@ -87,6 +87,7 @@ static bool create_target_table(char *sobjname, char *owner, char *dobjname, DBP
 static bool check_table_structures(char *sobjname, char *dobjname, DBPROCESS * dbsrc, DBPROCESS * dbdest);
 static bool transfer_data(const BCPPARAMDATA * params, DBPROCESS * dbsrc, DBPROCESS * dbdest);
 static RETCODE set_textsize(DBPROCESS * dbproc, int textsize);
+static void free_params(BCPPARAMDATA * params);
 
 static int err_handler(DBPROCESS *, int, int, int, char *, char *);
 static int msg_handler(DBPROCESS *, DBINT, int, int, char *, char *, char *, int);
@@ -106,6 +107,7 @@ main(int argc, char **argv)
 	memset(&params, '\0', sizeof(params));
 
 	if (!process_parameters(argc, argv, &params)) {
+		free_params(&params);
 		pusage();
 		return 1;
 	}
@@ -122,6 +124,7 @@ main(int argc, char **argv)
 				params.owner, params.dest.dbobject);
 			dbclose(dbsrc);
 			dbclose(dbtarget);
+			free_params(&params);
 			return 1;
 		}
 	}
@@ -130,6 +133,7 @@ main(int argc, char **argv)
 		fprintf(stderr, "datacopy: table structures do not match. terminating\n");
 		dbclose(dbsrc);
 		dbclose(dbtarget);
+		free_params(&params);
 		return 1;
 	}
 
@@ -138,12 +142,14 @@ main(int argc, char **argv)
 		fprintf(stderr, "           the data may have been partially copied into the target database \n");
 		dbclose(dbsrc);
 		dbclose(dbtarget);
+		free_params(&params);
 		return 1;
 	}
 
 
 	dbclose(dbsrc);
 	dbclose(dbtarget);
+	free_params(&params);
 
 	return 0;
 }
@@ -864,4 +870,23 @@ msg_handler(DBPROCESS * dbproc TDS_UNUSED, DBINT msgno, int msgstate, int severi
 	printf("\n\t%s\n", msgtext);
 
 	return 0;
+}
+
+static void
+free_objectinfo(OBJECTINFO *oi)
+{
+	free(oi->user);
+	free(oi->pass);
+	free(oi->server);
+	free(oi->db);
+	free(oi->dbobject);
+}
+
+static void
+free_params(BCPPARAMDATA *params)
+{
+	free_objectinfo(&params->src);
+	free_objectinfo(&params->dest);
+	free(params->owner);
+	memset(params, 0, sizeof(*params));
 }
