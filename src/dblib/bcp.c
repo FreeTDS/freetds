@@ -1180,6 +1180,31 @@ rtrim_bcpcol(TDSCOLUMN *bcpcol)
 	}
 }
 
+/**
+ * Get a numeric from data read from a file.
+ *
+ * The length must be the one required by the precision. The number is stored
+ * in big endian so filling shorter data would change its value.
+ * The full structure is accepted too, the bytes at the end are not used.
+ *
+ * \return false if data are not valid.
+ */
+static bool
+_bcp_get_numeric(TDS_NUMERIC *num, const void *data, int len)
+{
+	if (len < 1 || len > (int) sizeof(*num))
+		return false;
+
+	/* conversions read the full structure */
+	memset(num, 0, sizeof(*num));
+	memcpy(num, data, len);
+
+	if (num->precision < 1 || num->precision > MAXPRECISION || num->scale > num->precision)
+		return false;
+
+	return len == (int) sizeof(*num) || len == tds_numeric_bytes_per_prec[num->precision] + 2;
+}
+
 /** 
  * \ingroup dblib_bcp_internal
  * \brief 
@@ -1417,11 +1442,21 @@ _bcp_read_hostfile(DBPROCESS *dbproc, TDSFILESTREAM *stream, bool *row_error, bo
 				TDSRET rc;
 				TDS_SERVER_TYPE desttype;
 				bool truncated;
+				const void *src = coldata;
+				TDS_NUMERIC num;
 
 				desttype = tds_get_conversion_type(bcpcol->column_type, bcpcol->column_size);
 
+				if (is_numeric_type(hostcol->datatype)) {
+					src = &num;
+					if (!_bcp_get_numeric(&num, coldata, collen)) {
+						dbperror(dbproc, SYBECSYN, 0);
+						goto row_failed;
+					}
+				}
+
 				/* _bcp_convert_in truncates data too long for the server column */
-				rc = _bcp_convert_in(dbproc, hostcol->datatype, coldata, collen, desttype, bcpcol, &truncated);
+				rc = _bcp_convert_in(dbproc, hostcol->datatype, src, collen, desttype, bcpcol, &truncated);
 				if (truncated) {
 					tdsdump_log(TDS_DBG_INFO1,
 						    "Warning: _bcp_read_hostfile: %d bytes at offset 0x%" PRIx64
@@ -1430,6 +1465,7 @@ _bcp_read_hostfile(DBPROCESS *dbproc, TDSFILESTREAM *stream, bool *row_error, bo
 					truncation_warning = true;
 				}
 				if (TDS_FAILED(rc)) {
+row_failed:
 					hostcol->column_error = HOST_COL_CONV_ERROR;
 					*row_error = true;
 					tdsdump_log(TDS_DBG_FUNC,
