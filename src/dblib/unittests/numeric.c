@@ -167,12 +167,17 @@ test(int bind_type, const char *bind_name, int override_prec, int override_scale
 #define test(a,b,c,d,e) test(a, #a, b, c, d, e, __LINE__)
 
 static int num_syntax_errors;
+static int num_overflow_errors;
 
 static int
 bcp_err_handler(DBPROCESS *dbproc, int severity, int dberr, int oserr, char *dberrstr, char *oserrstr)
 {
 	if (dberr == SYBECSYN) {
 		++num_syntax_errors;
+		return INT_CANCEL;
+	}
+	if (dberr == SYBECOFL) {
+		++num_overflow_errors;
 		return INT_CANCEL;
 	}
 	return syb_err_handler(dbproc, severity, dberr, oserr, dberrstr, oserrstr);
@@ -186,6 +191,60 @@ exec_cmd(DBPROCESS *dbproc, const char *sql)
 	while (dbresults(dbproc) != NO_MORE_RESULTS)
 		while (dbnextrow(dbproc) != NO_MORE_ROWS)
 			continue;
+}
+
+/* A conversion failed for overflow must not affect following rows */
+static void
+test_bcp_overflow(DBPROCESS *dbproc, int type, const void *valid, const void *overflow, int len)
+{
+	static const char file_name[] = "numeric.dat";
+	const void *const values[] = { valid, overflow, valid };
+	const int fixed_len = type == SYBNUMERIC ? len : -1;
+	DBINT rows, count, good;
+	unsigned i;
+	int use_file;
+
+	for (use_file = 0; use_file < 2; ++use_file) {
+		printf("Test overflow, type %d file %d\n", type, use_file);
+
+		num_overflow_errors = 0;
+		exec_cmd(dbproc, "truncate table bcp_numeric");
+		if (use_file) {
+			FILE *f = fopen(file_name, "wb");
+
+			assert(f);
+			for (i = 0; i < TDS_VECTOR_SIZE(values); ++i)
+				fwrite(values[i], 1, len, f);
+			fclose(f);
+			chk(bcp_init(dbproc, "bcp_numeric", file_name, NULL, DB_IN), "bcp_init");
+			chk(bcp_columns(dbproc, 1), "bcp_columns");
+			chk(bcp_colfmt(dbproc, 1, type, 0, fixed_len, NULL, 0, 1), "bcp_colfmt");
+			bcp_exec(dbproc, &rows);
+			unlink(file_name);
+		} else {
+			chk(bcp_init(dbproc, "bcp_numeric", NULL, NULL, DB_IN), "bcp_init");
+			for (i = 0; i < TDS_VECTOR_SIZE(values); ++i) {
+				chk(bcp_bind(dbproc, (BYTE *) values[i], 0, -1, NULL, 0, type, 1), "bcp_bind");
+				assert(bcp_sendrow(dbproc) == (i == 1 ? FAIL : SUCCEED));
+			}
+			bcp_done(dbproc);
+		}
+
+		count = good = -1;
+		chk(dbcmd(dbproc, "select count(*), sum(case when n = 5 then 1 else 0 end) from bcp_numeric"), "dbcmd");
+		chk(dbsqlexec(dbproc), "dbsqlexec");
+		chk(dbresults(dbproc), "dbresults");
+		dbbind(dbproc, 1, INTBIND, 0, (BYTE *) & count);
+		dbbind(dbproc, 2, INTBIND, 0, (BYTE *) & good);
+		assert(dbnextrow(dbproc) == REG_ROW);
+		dbcancel(dbproc);
+
+		if (count != 2 || good != 2 || num_overflow_errors != 1) {
+			fprintf(stderr, "Wrong result: rows %d correct %d errors %d\n", (int) count, (int) good,
+				num_overflow_errors);
+			exit(1);
+		}
+	}
 }
 
 /* Load numerics from a file, the length of data must agree with the precision */
@@ -230,6 +289,9 @@ test_bcp_file(void)
 	LOGINREC *login;
 	DBPROCESS *dbproc;
 	unsigned i, format;
+	DBINT int_valid = 5, int_overflow = 2000000000;
+	DBNUMERIC num_valid, num_overflow;
+	DBTYPEINFO ti;
 
 	login = dblogin();
 	DBSETLUSER(login, USER);
@@ -303,6 +365,20 @@ test_bcp_file(void)
 			}
 		}
 	}
+
+	test_bcp_overflow(dbproc, SYBINT4, &int_valid, &int_overflow, sizeof(int_valid));
+
+	memset(&num_valid, 0, sizeof(num_valid));
+	memset(&num_overflow, 0, sizeof(num_overflow));
+	ti.precision = 10;
+	ti.scale = 1;
+	chk(dbconvert_ps(dbproc, SYBVARCHAR, (const BYTE *) "5.0", -1, SYBNUMERIC, (BYTE *) & num_valid,
+			 sizeof(num_valid), &ti) > 0, "dbconvert_ps");
+	ti.precision = 38;
+	ti.scale = 0;
+	chk(dbconvert_ps(dbproc, SYBVARCHAR, (const BYTE *) "9999999999999", -1, SYBNUMERIC, (BYTE *) & num_overflow,
+			 sizeof(num_overflow), &ti) > 0, "dbconvert_ps");
+	test_bcp_overflow(dbproc, SYBNUMERIC, &num_valid, &num_overflow, sizeof(num_valid));
 
 	exec_cmd(dbproc, "drop table bcp_numeric");
 	dbclose(dbproc);
