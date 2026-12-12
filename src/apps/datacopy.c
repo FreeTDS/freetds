@@ -97,61 +97,56 @@ int tdsdump_open(const char *filename);
 int
 main(int argc, char **argv)
 {
+	int result = 1;
 	BCPPARAMDATA params;
 
-	DBPROCESS *dbsrc;
-	DBPROCESS *dbtarget;
+	DBPROCESS *dbsrc = NULL;
+	DBPROCESS *dbtarget = NULL;
 
 	setlocale(LC_ALL, "");
 
 	memset(&params, '\0', sizeof(params));
 
 	if (!process_parameters(argc, argv, &params)) {
-		free_params(&params);
 		pusage();
-		return 1;
+		goto cleanup;
 	}
 
 	if (!login_to_databases(&params, &dbsrc, &dbtarget))
-		return 1;
+		goto cleanup;
 
 	if (set_textsize(dbtarget, params.textsize) != SUCCEED || set_textsize(dbsrc, params.textsize) != SUCCEED)
-		return 1;
+		goto cleanup;
 
 	if (params.cflag) {
 		if (!create_target_table(params.src.dbobject, params.owner, params.dest.dbobject, dbsrc, dbtarget)) {
 			fprintf(stderr, "datacopy: could not create target table %s.%s . terminating\n",
 				params.owner, params.dest.dbobject);
-			dbclose(dbsrc);
-			dbclose(dbtarget);
-			free_params(&params);
-			return 1;
+			goto cleanup;
 		}
 	}
 
 	if (!check_table_structures(params.src.dbobject, params.dest.dbobject, dbsrc, dbtarget)) {
 		fprintf(stderr, "datacopy: table structures do not match. terminating\n");
-		dbclose(dbsrc);
-		dbclose(dbtarget);
-		free_params(&params);
-		return 1;
+		goto cleanup;
 	}
 
 	if (!transfer_data(&params, dbsrc, dbtarget)) {
 		fprintf(stderr, "datacopy: table copy failed.\n");
 		fprintf(stderr, "           the data may have been partially copied into the target database \n");
-		dbclose(dbsrc);
-		dbclose(dbtarget);
-		free_params(&params);
-		return 1;
+		goto cleanup;
 	}
 
+	result = 0;
 
-	dbclose(dbsrc);
-	dbclose(dbtarget);
+cleanup:
+	if (dbsrc)
+		dbclose(dbsrc);
+	if (dbtarget)
+		dbclose(dbtarget);
 	free_params(&params);
 
-	return 0;
+	return result;
 }
 
 static void
