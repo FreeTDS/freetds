@@ -1095,6 +1095,8 @@ tds_convert_numeric(const TDS_NUMERIC *src, int desttype, CONV_RESULT *cr)
 	case SYBBIT:
 	case SYBBITN:
 		cr->ti = 0;
+		if (src->precision < 1 || src->precision > MAXPRECISION)
+			return TDS_CONVERT_FAIL;
 		for (i = tds_numeric_bytes_per_prec[src->precision]; --i > 0;)
 			if (src->array[i] != 0) {
 				cr->ti = 1;

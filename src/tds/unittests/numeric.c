@@ -90,6 +90,37 @@ test(const char *src, int prec, int scale, int scale2)
 	test0(src, prec, scale, prec, scale2);
 }
 
+/* numeric with a wrong precision must be refused by all conversions */
+static void
+test_invalid_precision(void)
+{
+	static const unsigned char precisions[] = { 0, MAXPRECISION + 1, 255 };
+	static const int types[] = {
+		SYBVARCHAR, SYBBINARY, SYBBIT, SYBINT1, SYBINT2, SYBINT4, SYBINT8,
+		SYBFLT8, SYBREAL, SYBMONEY, SYBMONEY4, SYBNUMERIC
+	};
+	unsigned i, j;
+
+	for (i = 0; i < TDS_VECTOR_SIZE(types); ++i) {
+		for (j = 0; j < TDS_VECTOR_SIZE(precisions); ++j) {
+			CONV_RESULT cr;
+			TDS_NUMERIC num;
+
+			memset(&num, 0, sizeof(num));
+			num.precision = precisions[j];
+
+			memset(&cr, 0, sizeof(cr));
+			if (types[i] == SYBNUMERIC)
+				cr.n.precision = 10;
+
+			if (tds_convert(&ctx, SYBNUMERIC, &num, sizeof(num), types[i], &cr) >= 0) {
+				fprintf(stderr, "Precision %d accepted converting to type %d\n", precisions[j], types[i]);
+				exit(1);
+			}
+		}
+	}
+}
+
 TEST_MAIN()
 {
 	int i;
@@ -137,6 +168,8 @@ TEST_MAIN()
 		test("0", i, 0, 1);
 		test("0", i, 1, 0);
 	}
+
+	test_invalid_precision();
 
 #if 0
 	{
