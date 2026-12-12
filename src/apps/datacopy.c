@@ -37,6 +37,7 @@
 #include <unistd.h>
 #endif
 
+#include <freetds/bool.h>
 #include <freetds/time.h>
 #include <freetds/sysdep_private.h>
 #include <freetds/utils/path.h>
@@ -79,12 +80,12 @@ typedef struct pd
 } BCPPARAMDATA;
 
 static void pusage(void);
-static int process_parameters(int, char **, struct pd *);
-static int login_to_databases(const BCPPARAMDATA * pdata, DBPROCESS ** dbsrc, DBPROCESS ** dbdest);
-static int create_target_table(char *sobjname, char *owner, char *dobjname, DBPROCESS * dbsrc, DBPROCESS * dbdest);
-static int check_table_structures(char *sobjname, char *dobjname, DBPROCESS * dbsrc, DBPROCESS * dbdest);
-static int transfer_data(const BCPPARAMDATA * params, DBPROCESS * dbsrc, DBPROCESS * dbdest);
-static RETCODE set_textsize(DBPROCESS *dbproc, int textsize);
+static bool process_parameters(int, char **, struct pd *);
+static bool login_to_databases(const BCPPARAMDATA * pdata, DBPROCESS ** dbsrc, DBPROCESS ** dbdest);
+static bool create_target_table(char *sobjname, char *owner, char *dobjname, DBPROCESS * dbsrc, DBPROCESS * dbdest);
+static bool check_table_structures(char *sobjname, char *dobjname, DBPROCESS * dbsrc, DBPROCESS * dbdest);
+static bool transfer_data(const BCPPARAMDATA * params, DBPROCESS * dbsrc, DBPROCESS * dbdest);
+static RETCODE set_textsize(DBPROCESS * dbproc, int textsize);
 
 static int err_handler(DBPROCESS *, int, int, int, char *, char *);
 static int msg_handler(DBPROCESS *, DBINT, int, int, char *, char *, char *, int);
@@ -103,36 +104,35 @@ main(int argc, char **argv)
 
 	memset(&params, '\0', sizeof(params));
 
-	if (process_parameters(argc, argv, &params) == FALSE) {
+	if (!process_parameters(argc, argv, &params)) {
 		pusage();
 		return 1;
 	}
 
-	if (login_to_databases(&params, &dbsrc, &dbtarget) == FALSE)
+	if (!login_to_databases(&params, &dbsrc, &dbtarget))
 		return 1;
 
-	if (set_textsize(dbtarget, params.textsize) != SUCCEED
-	    || set_textsize(dbsrc, params.textsize) != SUCCEED)
+	if (set_textsize(dbtarget, params.textsize) != SUCCEED || set_textsize(dbsrc, params.textsize) != SUCCEED)
 		return 1;
 
 	if (params.cflag) {
-		if (create_target_table(params.src.dbobject, params.owner, params.dest.dbobject, dbsrc, dbtarget) == FALSE) {
+		if (!create_target_table(params.src.dbobject, params.owner, params.dest.dbobject, dbsrc, dbtarget)) {
 			fprintf(stderr, "datacopy: could not create target table %s.%s . terminating\n",
-			        params.owner, params.dest.dbobject);
+				params.owner, params.dest.dbobject);
 			dbclose(dbsrc);
 			dbclose(dbtarget);
 			return 1;
 		}
 	}
 
-	if (check_table_structures(params.src.dbobject, params.dest.dbobject, dbsrc, dbtarget) == FALSE) {
+	if (!check_table_structures(params.src.dbobject, params.dest.dbobject, dbsrc, dbtarget)) {
 		fprintf(stderr, "datacopy: table structures do not match. terminating\n");
 		dbclose(dbsrc);
 		dbclose(dbtarget);
 		return 1;
 	}
 
-	if (transfer_data(&params, dbsrc, dbtarget) == FALSE) {
+	if (!transfer_data(&params, dbsrc, dbtarget)) {
 		fprintf(stderr, "datacopy: table copy failed.\n");
 		fprintf(stderr, "           the data may have been partially copied into the target database \n");
 		dbclose(dbsrc);
@@ -163,25 +163,25 @@ gets_alloc(void)
 	return p;
 }
 
-static int
+static bool
 process_objectinfo(OBJECTINFO *oi, char *arg, const char *prompt)
 {
 	char *tok;
 
 	tok = strsep(&arg, "/");
 	if (!tok)
-		return FALSE;
+		return false;
 	oi->server = strdup(tok);
 
 	tok = strsep(&arg, "/");
 	if (!tok)
-		return FALSE;
+		return false;
 	oi->user = strdup(tok);
 
 	tok = strsep(&arg, "/");
 	if (!tok)
-		return FALSE;
-	if (strcmp(tok,"-") == 0) {
+		return false;
+	if (strcmp(tok, "-") == 0) {
 		printf("%s", prompt);
 		oi->pass = gets_alloc();
 	} else {
@@ -191,19 +191,19 @@ process_objectinfo(OBJECTINFO *oi, char *arg, const char *prompt)
 
 	tok = strsep(&arg, "/");
 	if (!tok)
-		return FALSE;
+		return false;
 	oi->db = strdup(tok);
 
 	tok = strsep(&arg, "/");
 	if (!tok)
-		return FALSE;
+		return false;
 	oi->dbobject = strdup(tok);
 
-	return TRUE;
+	return true;
 }
 
-static int
-process_parameters(int argc, char **argv, BCPPARAMDATA * pdata)
+static bool
+process_parameters(int argc, char **argv, BCPPARAMDATA *pdata)
 {
 	int opt;
 
@@ -234,7 +234,7 @@ process_parameters(int argc, char **argv, BCPPARAMDATA * pdata)
 			pdata->cflag++;
 			if (optarg[0] == '-') {
 				fprintf(stderr, "Invalid owner specified.\n");
-				return FALSE;
+				return false;
 			}
 			pdata->owner = strdup(optarg);
 			break;
@@ -243,19 +243,19 @@ process_parameters(int argc, char **argv, BCPPARAMDATA * pdata)
 			break;
 		case 'S':
 			pdata->Sflag++;
-			if (process_objectinfo(&pdata->src, optarg, "Enter Source Password: ") == FALSE)
-				return FALSE;
+			if (!process_objectinfo(&pdata->src, optarg, "Enter Source Password: "))
+				return false;
 			break;
 		case 'D':
 			pdata->Dflag++;
-			if (process_objectinfo(&pdata->dest, optarg, "Enter Destination Password: ") == FALSE)
-				return FALSE;
+			if (!process_objectinfo(&pdata->dest, optarg, "Enter Destination Password: "))
+				return false;
 			break;
 		case 'T':
 			pdata->textsize = opt = atoi(optarg);
 			if (opt < 0 || opt > 0x7fffffff) {
 				fprintf(stderr, "Invalid textsize specified.\n");
-				return FALSE;
+				return false;
 			}
 			break;
 		case 'E':
@@ -265,14 +265,14 @@ process_parameters(int argc, char **argv, BCPPARAMDATA * pdata)
 			pdata->vflag++;
 			break;
 		default:
-			return FALSE;
+			return false;
 		}
 	}
 	/* one of these must be specified */
 
 	if ((pdata->tflag + pdata->aflag + pdata->cflag) != 1) {
 		fprintf(stderr, "one (and only one) of -t, -a or -c must be specified\n");
-		return FALSE;
+		return false;
 	}
 
 	if (!pdata->Sflag) {
@@ -313,21 +313,20 @@ process_parameters(int argc, char **argv, BCPPARAMDATA * pdata)
 		pdata->dest.dbobject = gets_alloc();
 	}
 
-	return TRUE;
-
+	return true;
 }
 
-static int
-login_to_databases(const BCPPARAMDATA * pdata, DBPROCESS ** dbsrc, DBPROCESS ** dbdest)
+static bool
+login_to_databases(const BCPPARAMDATA *pdata, DBPROCESS **dbsrc, DBPROCESS **dbdest)
 {
-	int result = FALSE;
+	bool result = false;
 	LOGINREC *slogin = NULL;
 	LOGINREC *dlogin = NULL;
 
 	/* Initialize DB-Library. */
 
 	if (dbinit() == FAIL)
-		return FALSE;
+		return false;
 
 	/*
 	 * Install the user-supplied error-handling and message-handling
@@ -396,7 +395,7 @@ login_to_databases(const BCPPARAMDATA * pdata, DBPROCESS ** dbsrc, DBPROCESS ** 
 		goto cleanup;
 	}
 
-	result = TRUE;
+	result = true;
 
 cleanup:
 	dbloginfree(slogin);
@@ -404,8 +403,8 @@ cleanup:
 	return result;
 }
 
-static int
-create_target_table(char *sobjname, char *owner, char *dobjname, DBPROCESS * dbsrc, DBPROCESS * dbdest)
+static bool
+create_target_table(char *sobjname, char *owner, char *dobjname, DBPROCESS *dbsrc, DBPROCESS *dbdest)
 {
 	char ls_command[8192];
 	int i;
@@ -418,12 +417,12 @@ create_target_table(char *sobjname, char *owner, char *dobjname, DBPROCESS * dbs
 
 	if (dbcmd(dbsrc, ls_command) == FAIL) {
 		fprintf(stderr, "dbcmd failed\n");
-		return FALSE;
+		return false;
 	}
 
 	if (dbsqlexec(dbsrc) == FAIL) {
 		fprintf(stderr, "table %s not found on SOURCE\n", sobjname);
-		return FALSE;
+		return false;
 	}
 
 	while (dbresults(dbsrc) != NO_MORE_RESULTS)
@@ -437,8 +436,8 @@ create_target_table(char *sobjname, char *owner, char *dobjname, DBPROCESS * dbs
 	for (i = 1; i <= num_cols; i++) {
 
 		colinfo.SizeOfStruct = sizeof(colinfo);
-		if (dbtablecolinfo(dbsrc, i, (DBCOL *) &colinfo) != SUCCEED)
-			return FALSE;
+		if (dbtablecolinfo(dbsrc, i, (DBCOL *) & colinfo) != SUCCEED)
+			return false;
 
 		strlcat(ls_command, sep, sizeof(ls_command));
 		sep = ", ";
@@ -453,23 +452,23 @@ create_target_table(char *sobjname, char *owner, char *dobjname, DBPROCESS * dbs
 	}
 	if (strlcat(ls_command, " )", sizeof(ls_command)) >= sizeof(ls_command)) {
 		fprintf(stderr, "Buffer overflow building command to create table\n");
-		return FALSE;
+		return false;
 	}
 
 	if (dbcmd(dbdest, ls_command) == FAIL) {
 		fprintf(stderr, "dbcmd failed\n");
-		return FALSE;
+		return false;
 	}
 
 	if (dbsqlexec(dbdest) == FAIL) {
 		fprintf(stderr, "create table on DESTINATION failed\n");
-		return FALSE;
+		return false;
 	}
 
 	while (NO_MORE_RESULTS != dbresults(dbdest))
 		continue;
 
-	return TRUE;
+	return true;
 }
 
 static RETCODE
@@ -489,8 +488,8 @@ set_textsize(DBPROCESS *dbproc, int textsize)
 	return SUCCEED;
 }
 
-static int
-check_table_structures(char *sobjname, char *dobjname, DBPROCESS * dbsrc, DBPROCESS * dbdest)
+static bool
+check_table_structures(char *sobjname, char *dobjname, DBPROCESS *dbsrc, DBPROCESS *dbdest)
 {
 	char ls_command[256];
 	int i, ret;
@@ -506,51 +505,51 @@ check_table_structures(char *sobjname, char *dobjname, DBPROCESS * dbsrc, DBPROC
 
 	if (dbcmd(dbsrc, ls_command) == FAIL) {
 		fprintf(stderr, "dbcmd failed\n");
-		return FALSE;
+		return false;
 	}
 
 	if (dbsqlexec(dbsrc) == FAIL) {
 		fprintf(stderr, "table %s not found on SOURCE\n", sobjname);
-		return FALSE;
+		return false;
 	}
 
-	while ((ret=dbresults(dbsrc)) == SUCCEED)
+	while ((ret = dbresults(dbsrc)) == SUCCEED)
 		src_numcols = dbnumcols(dbsrc);
 	if (ret != NO_MORE_RESULTS) {
 		fprintf(stderr, "Error in dbresults\n");
-		return FALSE;
+		return false;
 	}
 	if (0 == src_numcols) {
 		fprintf(stderr, "Error in dbnumcols 1\n");
-		return FALSE;
+		return false;
 	}
 
 	sprintf(ls_command, "select * from %s where 0=1", dobjname);
 
 	if (dbcmd(dbdest, ls_command) == FAIL) {
 		fprintf(stderr, "dbcmd failed\n");
-		return FALSE;
+		return false;
 	}
 
 	if (dbsqlexec(dbdest) == FAIL) {
 		fprintf(stderr, "table %s not found on DEST\n", sobjname);
-		return FALSE;
+		return false;
 	}
 
-	while ((ret=dbresults(dbdest)) == SUCCEED)
+	while ((ret = dbresults(dbdest)) == SUCCEED)
 		dest_numcols = dbnumcols(dbdest);
 	if (ret != NO_MORE_RESULTS) {
 		fprintf(stderr, "Error in dbresults\n");
-		return FALSE;
+		return false;
 	}
 	if (0 == dest_numcols) {
 		fprintf(stderr, "Error in dbnumcols 2\n");
-		return FALSE;
+		return false;
 	}
 
 	if (src_numcols != dest_numcols) {
 		fprintf(stderr, "number of columns do not match. source : %d , dest: %d\n", src_numcols, dest_numcols);
-		return FALSE;
+		return false;
 	}
 
 	for (i = 1; i <= src_numcols; i++) {
@@ -570,14 +569,14 @@ check_table_structures(char *sobjname, char *dobjname, DBPROCESS * dbsrc, DBPROC
 			fprintf(stderr, "COLUMN TYPE MISMATCH: column %d\n", i);
 			fprintf(stderr, "source: type %d, length %d\n", src_coltype, src_collen);
 			fprintf(stderr, "dest  : type %d, length %d\n", dest_coltype, dest_collen);
-			return FALSE;
+			return false;
 		}
 	}
-	return TRUE;
+	return true;
 }
 
-static int
-transfer_data(const BCPPARAMDATA * params, DBPROCESS * dbsrc, DBPROCESS * dbdest)
+static bool
+transfer_data(const BCPPARAMDATA *params, DBPROCESS *dbsrc, DBPROCESS *dbdest)
 {
 	char ls_command[256];
 	int col;
@@ -601,7 +600,7 @@ transfer_data(const BCPPARAMDATA * params, DBPROCESS * dbsrc, DBPROCESS * dbdest
 	double elapsed_time;
 
 	DBCOL2 colinfo;
-	BOOL identity_column_exists = FALSE;
+	bool identity_column_exists = false;
 
 	if (params->vflag) {
 		printf("\nStarting copy...\n");
@@ -613,17 +612,17 @@ transfer_data(const BCPPARAMDATA * params, DBPROCESS * dbsrc, DBPROCESS * dbdest
 
 		if (dbcmd(dbdest, ls_command) == FAIL) {
 			fprintf(stderr, "dbcmd failed\n");
-			return FALSE;
+			return false;
 		}
 
 		if (dbsqlexec(dbdest) == FAIL) {
 			fprintf(stderr, "dbsqlexec failed\n");
-			return FALSE;
+			return false;
 		}
 
 		if (dbresults(dbdest) == FAIL) {
 			fprintf(stderr, "Error in dbresults\n");
-			return FALSE;
+			return false;
 		}
 	}
 
@@ -632,18 +631,18 @@ transfer_data(const BCPPARAMDATA * params, DBPROCESS * dbsrc, DBPROCESS * dbdest
 
 	if (dbcmd(dbsrc, ls_command) == FAIL) {
 		fprintf(stderr, "dbcmd failed\n");
-		return FALSE;
+		return false;
 	}
 
 	if (dbsqlexec(dbsrc) == FAIL) {
 		fprintf(stderr, "dbsqlexec failed\n");
-		return FALSE;
+		return false;
 	}
 
 	if (NO_MORE_RESULTS != dbresults(dbsrc)) {
 		if (0 == (src_numcols = dbnumcols(dbsrc))) {
 			fprintf(stderr, "Error in dbnumcols\n");
-			return FALSE;
+			return false;
 		}
 	}
 
@@ -651,25 +650,25 @@ transfer_data(const BCPPARAMDATA * params, DBPROCESS * dbsrc, DBPROCESS * dbdest
 
 	if (bcp_init(dbdest, params->dest.dbobject, (char *) NULL, (char *) NULL, DB_IN) == FAIL) {
 		fprintf(stderr, "Error in bcp_init\n");
-		return FALSE;
+		return false;
 	}
 
 	srcdata = (MIGCOLDATA *) calloc(sizeof(MIGCOLDATA), src_numcols);
 	if (!srcdata) {
 		fprintf(stderr, "Could not allocate memory for srcdata\n");
-		return FALSE;
+		return false;
 	}
 	for (col = 0; col < src_numcols; col++) {
 
 		/* Find out if there is an identity column. */
 		colinfo.SizeOfStruct = sizeof(colinfo);
 
-		if (dbtablecolinfo(dbsrc, col+1, (DBCOL *) &colinfo) != SUCCEED) {
+		if (dbtablecolinfo(dbsrc, col + 1, (DBCOL *) & colinfo) != SUCCEED) {
 			free(srcdata);
-			return FALSE;
+			return false;
 		}
 		if (colinfo.Identity)
-			identity_column_exists = TRUE;
+			identity_column_exists = true;
 
 		srcdata[col].coltype = dbcoltype(dbsrc, col + 1);
 
@@ -750,7 +749,7 @@ transfer_data(const BCPPARAMDATA * params, DBPROCESS * dbsrc, DBPROCESS * dbdest
 		if (bcp_sendrow(dbdest) == FAIL) {
 			fprintf(stderr, "bcp_sendrow failed.  \n");
 			free(srcdata);
-			return FALSE;
+			return false;
 		} else {
 			rows_sent++;
 			if (rows_sent == params->batchsize) {
@@ -758,7 +757,7 @@ transfer_data(const BCPPARAMDATA * params, DBPROCESS * dbsrc, DBPROCESS * dbdest
 				if (ret == -1) {
 					fprintf(stderr, "bcp_batch error\n");
 					free(srcdata);
-					return FALSE;
+					return false;
 				} else {
 					rows_done += ret;
 					printf("%d rows successfully copied (total %d)\n", ret, rows_done);
@@ -773,7 +772,7 @@ transfer_data(const BCPPARAMDATA * params, DBPROCESS * dbsrc, DBPROCESS * dbdest
 		if (ret == -1) {
 			fprintf(stderr, "bcp_done failed.  \n");
 			free(srcdata);
-			return FALSE;
+			return false;
 		} else {
 			rows_done += ret;
 		}
@@ -794,9 +793,7 @@ transfer_data(const BCPPARAMDATA * params, DBPROCESS * dbsrc, DBPROCESS * dbdest
 	}
 
 	free(srcdata);
-	return TRUE;
-
-
+	return true;
 }
 
 static void
