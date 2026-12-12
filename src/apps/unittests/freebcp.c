@@ -132,6 +132,27 @@ test_error(void)
 	tsql(clean);
 }
 
+/* same characters loaded using different character sets must be stored in the same way */
+static void
+test_charset(void)
+{
+	static const char clean[] = "IF OBJECT_ID('bcp_charset') IS NOT NULL DROP TABLE bcp_charset\n";
+	char *output;
+
+	tsql(clean);
+	tsql("CREATE TABLE bcp_charset(s VARCHAR(20) NOT NULL)\n");
+	freebcp("bcp_charset", "caf\xe9\n", "-c -C ISO-8859-1 ");
+	freebcp("bcp_charset", "caf\xc3\xa9\n", "-c -C UTF-8 ");
+	output = tsql_out("SELECT 'rows', COUNT(*), COUNT(DISTINCT s) FROM bcp_charset\n");
+	normalize_spaces(output);
+	if (!strstr(output, "rows 2 1")) {
+		fprintf(stderr, "Wrong data\n exp: 'rows 2 1'\n got: '%s'\n", output);
+		exit(EXIT_FAILURE);
+	}
+	free(output);
+	tsql(clean);
+}
+
 TEST_MAIN()
 {
 	cleanup();
@@ -141,6 +162,7 @@ TEST_MAIN()
 		return 1;
 
 	test_error();
+	test_charset();
 
 	cleanup();
 	return 0;
