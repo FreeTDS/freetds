@@ -93,6 +93,21 @@ tds_set_bulk(TDSLOGIN * tds_login, bool enabled)
 	tds_login->bulk_copy = enabled ? 1 : 0;
 }
 
+/**
+ * Set a Microsoft Entra ID (OAuth 2.0) access token for TDS 7.4+ federated
+ * authentication. When set, the login uses FEDAUTH (security token library)
+ * instead of the user name and password.
+ */
+bool
+tds_set_access_token(TDSLOGIN * tds_login, const char *access_token)
+{
+	if (access_token) {
+		tds_dstr_zero(&tds_login->access_token);
+		return !!tds_dstr_copy(&tds_login->access_token, access_token);
+	}
+	return true;
+}
+
 bool
 tds_set_user(TDSLOGIN * tds_login, const char *username)
 {
@@ -1119,10 +1134,12 @@ tds7_send_login(TDSSOCKET * tds, const TDSLOGIN * login)
 	size_t user_name_len = strlen(user_name);
 	unsigned int auth_len = 0;
 
-	static const char ext_data[] =
-		"\x0a\x01\x00\x00\x00\x01"	/* Enable UTF-8 */
-		"\xff";
-	size_t ext_len = IS_TDS74_PLUS(tds->conn) ? sizeof(ext_data) - 1 : 0;
+	static const unsigned char utf8_ext[] = {
+		0x0a, 0x01, 0x00, 0x00, 0x00, 0x01	/* Enable UTF-8 */
+	};
+	const bool use_fedauth = IS_TDS74_PLUS(tds->conn) && !tds_dstr_isempty(&login->access_token);
+	unsigned char *ext_data = NULL;
+	size_t ext_len = 0;
 
 	/* fields */
 	enum {
@@ -1149,6 +1166,9 @@ tds7_send_login(TDSSOCKET * tds, const TDSLOGIN * login)
 	current_pos = packet_size = IS_TDS72_PLUS(tds->conn) ? 86 + 8 : 86;	/* ? */
 
 	/* check ntlm */
+	if (use_fedauth) {
+		tdsdump_log(TDS_DBG_INFO2, "using federated authentication (access token)\n");
+	} else
 #ifdef HAVE_SSPI
 	if (strchr(user_name, '\\') != NULL || user_name_len == 0) {
 		tdsdump_log(TDS_DBG_INFO2, "using SSPI authentication for '%s' account\n", user_name);
@@ -1182,8 +1202,50 @@ tds7_send_login(TDSSOCKET * tds, const TDSLOGIN * login)
 	}
 
 
+	if (IS_TDS74_PLUS(tds->conn)) {
+		size_t token_len = 0, i;
+		unsigned char *p;
+
+		/* FEDAUTH: FeatureId, FeatureDataLen, Options, TokenLen, Token (UCS-2LE) */
+		if (use_fedauth)
+			token_len = tds_dstr_len(&login->access_token) * 2;
+		ext_len = sizeof(utf8_ext) + (use_fedauth ? 1 + 4 + 1 + 4 + token_len : 0) + 1;
+		ext_data = tds_new(unsigned char, ext_len);
+		if (!ext_data)
+			return TDS_FAIL;
+		p = ext_data;
+		memcpy(p, utf8_ext, sizeof(utf8_ext));
+		p += sizeof(utf8_ext);
+		if (use_fedauth) {
+			const char *token = tds_dstr_cstr(&login->access_token);
+
+			*p++ = TDS_LOGIN_FEATURE_FEDAUTH;
+			TDS_PUT_UA4LE(p, 1 + 4 + token_len);
+			p += 4;
+			*p++ = (TDS_FEDAUTH_LIBRARY_SECURITYTOKEN << 1) | (login->fedauth_echo ? 1 : 0);
+			TDS_PUT_UA4LE(p, token_len);
+			p += 4;
+			/* a JWT is ASCII (base64url and dots), so UCS-2LE is a zero high byte */
+			for (i = 0; i < token_len / 2; ++i) {
+				if ((unsigned char) token[i] >= 0x80) {
+					tdsdump_log(TDS_DBG_ERROR, "access token is not ASCII\n");
+					free(ext_data);
+					return TDS_FAIL;
+				}
+				*p++ = (unsigned char) token[i];
+				*p++ = 0;
+			}
+		}
+		*p++ = 0xff;	/* terminator */
+		assert((size_t) (p - ext_data) == ext_len);
+	}
+
 	/* initialize ouput buffer for strings */
-	TDS_PROPAGATE(tds_dynamic_stream_init(&data_stream, &data, 0));
+	rc = tds_dynamic_stream_init(&data_stream, &data, 0);
+	if (TDS_FAILED(rc)) {
+		free(ext_data);
+		return rc;
+	}
 
 #define SET_FIELD_DSTR(field, dstr, len_limit) do { \
 	data_fields[field].ptr = tds_dstr_cstr(&(dstr)); \
@@ -1194,7 +1256,7 @@ tds7_send_login(TDSSOCKET * tds, const TDSLOGIN * login)
 	/* setup data fields */
 	memset(data_fields, 0, sizeof(data_fields));
 	SET_FIELD_DSTR(HOST_NAME, login->client_host_name, 128);
-	if (!tds->conn->authentication) {
+	if (!tds->conn->authentication && !use_fedauth) {
 		SET_FIELD_DSTR(USER_NAME, login->user_name, 128);
 		SET_FIELD_DSTR(PASSWORD, login->password, 128);
 	}
@@ -1222,12 +1284,14 @@ tds7_send_login(TDSSOCKET * tds, const TDSLOGIN * login)
 			rc = tds_convert_stream(tds, tds->conn->char_convs[client2ucs2], to_server, &input.stream, &data_stream.stream);
 			if (TDS_FAILED(rc)) {
 				free(data);
+				free(ext_data);
 				return TDS_FAIL;
 			}
 		} else if (ext_len && field == &data_fields[EXTENSION]) {
 			/* reserve 4 bytes in the stream to put the extention offset */
 			if (data_stream.stream.write(&data_stream.stream, 4) != 4) {
 				free(data);
+				free(ext_data);
 				return TDS_FAIL;
 			}
 			field->len = 4;
@@ -1374,6 +1438,11 @@ tds7_send_login(TDSSOCKET * tds, const TDSLOGIN * login)
 
 	if (ext_len)
 		tds_put_n(tds, ext_data, ext_len);
+	if (ext_data) {
+		/* the block holds the token */
+		memset(ext_data, 0, ext_len);
+		free(ext_data);
+	}
 
 	rc = tds_flush_packet(tds);
 
@@ -1448,9 +1517,12 @@ tds71_do_login(TDSSOCKET * tds, TDSLOGIN* login)
 		3, UI16BE(0), UI16BE(4),
 		/* MARS enables */
 		4, UI16BE(0), UI16BE(1),
+		/* federated authentication required */
+		6, UI16BE(0), UI16BE(1),
 		/* end */
 		0xff
 	};
+	const bool use_fedauth = IS_TDS74_PLUS(tds->conn) && !tds_dstr_isempty(&login->access_token);
 	static const TDS_UCHAR netlib8[] = { 8, 0, 1, 0x55, 0, 0 };
 	static const TDS_UCHAR netlib9[] = { 9, 0, 0,    0, 0, 0 };
 
@@ -1472,6 +1544,20 @@ tds71_do_login(TDSSOCKET * tds, TDSLOGIN* login)
 		SET_UI16BE(11, START_POS + 6 + 1);
 		SET_UI16BE(16, START_POS + 6 + 1 + instance_name_len);
 		SET_UI16BE(21, START_POS + 6 + 1 + instance_name_len + 4);
+		if (use_fedauth) {
+			start_pos += 5;
+#undef  START_POS
+#define START_POS 31
+			SET_UI16BE(1, START_POS);
+			SET_UI16BE(6, START_POS + 6);
+			SET_UI16BE(11, START_POS + 6 + 1);
+			SET_UI16BE(16, START_POS + 6 + 1 + instance_name_len);
+			SET_UI16BE(21, START_POS + 6 + 1 + instance_name_len + 4);
+			SET_UI16BE(26, START_POS + 6 + 1 + instance_name_len + 4 + 1);
+		} else {
+			/* strip FEDAUTHREQUIRED */
+			buf[25] = 0xff;
+		}
 	}
 
 	assert(start_pos >= 21 && start_pos <= sizeof(buf));
@@ -1516,6 +1602,10 @@ tds71_do_login(TDSSOCKET * tds, TDSLOGIN* login)
 #else
 		tds_put_byte(tds, 0);
 #endif
+	/* FEDAUTHREQUIRED: the client can do federated authentication */
+	if (use_fedauth)
+		tds_put_byte(tds, 1);
+	login->fedauth_echo = 0;
 	TDS_PROPAGATE(tds_flush_packet(tds));
 
 	/* now process reply from server */
@@ -1548,6 +1638,8 @@ tds71_do_login(TDSSOCKET * tds, TDSLOGIN* login)
 		if (type == 1 && len >= 1) {
 			crypt_flag = p[off];
 		}
+		if (use_fedauth && type == 6 && len >= 1)
+			login->fedauth_echo = !!p[off];
 		if (IS_TDS72_PLUS(tds->conn) && type == 4 && len >= 1) {
 			mars_replied = true;
 #if ENABLE_ODBC_MARS

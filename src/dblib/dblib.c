@@ -790,7 +790,8 @@ dbsetlname(LOGINREC * login, const char *value, int which)
 		return FAIL;
 	}
 
-	if (TDS_MAX_LOGIN_STR_SZ < strlen(value_nonull)) {
+	/* an Entra access token is a JWT, usually 1-4 KB */
+	if (which != DBSETACCESSTOKEN && TDS_MAX_LOGIN_STR_SZ < strlen(value_nonull)) {
 		dbperror(NULL, SYBENTLL, 0);
 		return FAIL;
 	}
@@ -804,6 +805,9 @@ dbsetlname(LOGINREC * login, const char *value, int which)
 		break;
 	case DBSETPWD:
 		copy_ret = tds_set_passwd(login->tds_login, value_nonull);
+		break;
+	case DBSETACCESSTOKEN:
+		copy_ret = tds_set_access_token(login->tds_login, value_nonull);
 		break;
 	case DBSETAPP:
 		copy_ret = tds_set_app(login->tds_login, value_nonull);

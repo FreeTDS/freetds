@@ -97,6 +97,10 @@ typedef TDS_UINT8 TDS_BIGDATETIME;
 #define TDS_LOGINACK_TOKEN        173	/* 0xAD                              */
 #define TDS_CONTROL_FEATUREEXTACK_TOKEN \
 				  174	/* 0xAE    TDS_CONTROL/TDS_FEATUREEXTACK */
+
+/* TDS 7.4 LOGIN7 FeatureExt: federated authentication (MS-TDS 2.2.6.4) */
+#define TDS_LOGIN_FEATURE_FEDAUTH		0x02
+#define TDS_FEDAUTH_LIBRARY_SECURITYTOKEN	0x01
 #define TDS_ROW_TOKEN             209	/* 0xD1                              */
 #define TDS_NBC_ROW_TOKEN         210	/* 0xD2    as of TDS 7.3.B           */
 #define TDS_CMP_ROW_TOKEN         211	/* 0xD3                              */
