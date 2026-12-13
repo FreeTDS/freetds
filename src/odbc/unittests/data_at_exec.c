@@ -427,6 +427,57 @@ test_multiple_params(void)
 	odbc_reset_statement();
 }
 
+/* Verify errors for mixing NULL and data in either order. */
+static void
+check_null_data_mix(bool null_first)
+{
+	SQLLEN ind = SQL_DATA_AT_EXEC;
+	char token_value;
+	SQLPOINTER token = &token_value;
+	SQLPOINTER returned_token = NULL;
+	const char *ordering = null_first ? "NULL then data" : "data then NULL";
+	const char *expected_state = "HY020";
+
+	CHKPrepare(T("SELECT 1 WHERE ? = 'test'"), SQL_NTS, "S");
+	CHKBindParameter(1, SQL_PARAM_INPUT, SQL_C_CHAR, SQL_VARCHAR, 10, 0, token, 4, &ind, "S");
+	CHKExecute("Ne");
+	CHKParamData(&returned_token, "Ne");
+	if (returned_token != token) {
+		fprintf(stderr, "Unexpected token for %s: expected %p, got %p\n", ordering, token, returned_token);
+		exit(1);
+	}
+
+	if (null_first) {
+		CHKPutData(NULL, SQL_NULL_DATA, "S");
+		CHKPutData("test", 4, "E");
+	} else {
+		CHKPutData("test", 4, "S");
+		CHKPutData(NULL, SQL_NULL_DATA, "E");
+	}
+	odbc_read_error();
+
+	/*
+	 * unixODBC refuses NULL after data by itself, without calling the
+	 * driver. In all other cases (no driver manager, Windows, iODBC)
+	 * the error comes from the driver.
+	 */
+	if (!null_first && strstr(odbc_err, "[unixODBC][Driver Manager]") != NULL)
+		expected_state = "HY011";
+	if (strcmp(odbc_sqlstate, expected_state) != 0) {
+		fprintf(stderr, "Expected %s for %s, got %s: %s\n", expected_state, ordering, odbc_sqlstate, odbc_err);
+		exit(1);
+	}
+	CHKCancel("S");
+	odbc_reset_statement();
+}
+
+static void
+test_null_data_mix(void)
+{
+	check_null_data_mix(true);
+	check_null_data_mix(false);
+}
+
 /*
  * SQL_NULL_DATA supplied through SQLPutData() is sent as NULL, not
  * converted or sent as an empty value.
@@ -676,6 +727,7 @@ TEST_MAIN()
 	test_long_to_integer();
 	test_multiple_params();
 	test_null();
+	test_null_data_mix();
 	test_wchar_to_integer();
 	test_struct_conversions();
 	test_binary_to_text();
