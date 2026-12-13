@@ -154,6 +154,7 @@ test_cancel(void)
 	 * if the previous data were retained this would fail.
 	 */
 	CHKExecute("Ne");
+	returned_token = NULL;
 	CHKParamData(&returned_token, "Ne");
 	if (returned_token != token) {
 		fprintf(stderr, "Unexpected parameter token: expected %p, got %p\n", token, returned_token);
@@ -456,6 +457,7 @@ test_multiple_params(void)
 	}
 	CHKPutData("1234", 4, "S");
 
+	returned_token = NULL;
 	CHKParamData(&returned_token, "Ne");
 	if (returned_token != token2) {
 		fprintf(stderr, "Unexpected second parameter token: expected %p, got %p\n", token2, returned_token);
@@ -538,6 +540,7 @@ test_null(void)
 	}
 	CHKPutData(NULL, SQL_NULL_DATA, "S");
 
+	returned_token = NULL;
 	CHKParamData(&returned_token, "Ne");
 	if (returned_token != token2) {
 		fprintf(stderr, "Unexpected second parameter token: expected %p, got %p\n", token2, returned_token);
