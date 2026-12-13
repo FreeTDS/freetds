@@ -1436,7 +1436,8 @@ _bcp_read_hostfile(DBPROCESS *dbproc, TDSFILESTREAM *stream, bool *row_error, bo
 			 *    because English dates expressed as UTF-8 strings are indistinguishable from the ASCII.  
 			 */
 		} else {	/* Length known due to being a fixed field and/or prefixed. */
-			assert(collen > 0);	// The above logic should guarantee this.
+			/* Can be 0 for empty values */
+			assert(collen >= 0);
 
 			coldata = tds_new(TDS_CHAR, 1 + collen);
 			if (coldata == NULL) {
@@ -1446,7 +1447,7 @@ _bcp_read_hostfile(DBPROCESS *dbproc, TDSFILESTREAM *stream, bool *row_error, bo
 			}
 
 			tdsdump_log(TDS_DBG_FUNC, "Reading %d bytes from hostfile.\n", collen);
-			if (tds_file_stream_read_raw(stream, coldata, collen) != collen) {
+			if (collen > 0 && tds_file_stream_read_raw(stream, coldata, collen) != collen) {
 				free(coldata);
 				return _bcp_check_eof(dbproc, stream, i);
 			}
