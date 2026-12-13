@@ -548,7 +548,7 @@ check_null_data_mix(bool null_first)
 	 * driver. In all other cases (no driver manager, Windows, iODBC)
 	 * the error comes from the driver.
 	 */
-	if (!null_first && strstr(odbc_err, "[unixODBC][Driver Manager]") != NULL)
+	if (!null_first && odbc_dm_is_unixodbc())
 		expected_state = "HY011";
 	if (strcmp(odbc_sqlstate, expected_state) != 0) {
 		fprintf(stderr, "Expected %s for %s, got %s: %s\n", expected_state, ordering, odbc_sqlstate, odbc_err);

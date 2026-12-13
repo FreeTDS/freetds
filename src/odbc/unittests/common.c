@@ -364,6 +364,32 @@ odbc_driver_is_freetds(void)
 	return !!freetds_driver;
 }
 
+bool
+odbc_dm_is_unixodbc(void)
+{
+	static int is_unixodbc = -1;
+
+	if (is_unixodbc < 0) {
+		SQLRETURN ret;
+		HENV env;
+
+		ret = SQLAllocHandle(SQL_HANDLE_ENV, SQL_NULL_HANDLE, &env);
+		assert(ret == SQL_SUCCESS);
+		is_unixodbc = 0;
+		ret = SQLSetEnvAttr(env, SQL_ATTR_ODBC_VERSION, (SQLPOINTER) 0, SQL_IS_UINTEGER);
+		if (ret == SQL_ERROR) {
+			char msg[1024];
+			char sqlstate[6];
+
+			ret = SQLGetDiagRecMB(SQL_HANDLE_ENV, env, 1, sqlstate, NULL, msg, sizeof(msg), NULL);
+			assert(ret == SQL_SUCCESS);
+			is_unixodbc = (strstr(msg, "[unixODBC][Driver Manager]") != NULL);
+		}
+		SQLFreeEnv(env);
+	}
+	return !!is_unixodbc;
+}
+
 /* Detect protocol version using queries
  * This to make possible protocol discovery on drivers like MS
  */
