@@ -758,21 +758,37 @@ TEST_MAIN()
 {
 	odbc_connect();
 
+	printf("Testing char_to_integer...\n");
 	test_char_to_integer();
+	printf("Testing char_to_varchar...\n");
 	test_char_to_varchar();
+	printf("Testing cancel...\n");
 	test_cancel();
+	printf("Testing conversion_errors...\n");
 	test_conversion_errors();
+	printf("Testing hex_binary...\n");
 	test_hex_binary();
+	printf("Testing hex_cancel_nibble...\n");
 	test_hex_cancel_nibble();
+	printf("Testing numeric_pieces...\n");
 	test_numeric_pieces();
+	printf("Testing varbinary...\n");
 	test_varbinary();
+	printf("Testing wvarchar...\n");
 	test_wvarchar();
+	printf("Testing long_to_integer...\n");
 	test_long_to_integer();
+	printf("Testing multiple_params...\n");
 	test_multiple_params();
+	printf("Testing null...\n");
 	test_null();
+	printf("Testing null_data_mix...\n");
 	test_null_data_mix();
+	printf("Testing wchar_to_integer...\n");
 	test_wchar_to_integer();
+	printf("Testing struct_conversions...\n");
 	test_struct_conversions();
+	printf("Testing binary_to_text...\n");
 	test_binary_to_text();
 
 	odbc_disconnect();
