@@ -685,8 +685,12 @@ test_binary_to_text(void)
 	char token_value;
 	SQLPOINTER token = &token_value;
 	SQLPOINTER returned_token = NULL;
+	ODBC_BUF *odbc_buf = NULL;
 
-	odbc_command("CREATE TABLE #dae_binary_text (t TEXT NULL)");
+	odbc_command(odbc_buf_asprintf(&odbc_buf,
+				       "CREATE TABLE #dae_binary_text (t TEXT%s NULL)",
+				       test_text_collate(odbc_db_is_microsoft(), "TEXT")
+		     ));
 
 	CHKPrepare(T("INSERT INTO #dae_binary_text VALUES (?)"), SQL_NTS, "S");
 	CHKBindParameter(1, SQL_PARAM_INPUT, SQL_C_BINARY, SQL_LONGVARCHAR, sizeof(value), 0, token, sizeof(value), &ind, "S");
@@ -710,6 +714,7 @@ test_binary_to_text(void)
 	odbc_reset_statement();
 
 	odbc_command("DROP TABLE #dae_binary_text");
+	ODBC_FREE();
 }
 
 TEST_MAIN()
