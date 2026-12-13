@@ -325,6 +325,10 @@ tds_set_param_type(TDSCONNECTION * conn, TDSCOLUMN * curcol, TDS_SERVER_TYPE typ
 	case SYBUNIQUE:
 		curcol->on_server.column_size = curcol->column_size = sizeof(TDS_UNIQUE);
 		break;
+	case SYBMSDATE:
+		/* size of data in memory, not on the wire */
+		curcol->on_server.column_size = curcol->column_size = sizeof(TDS_DATETIMEALL);
+		break;
 	case SYBBITN:
 		curcol->on_server.column_size = curcol->column_size = sizeof(TDS_TINYINT);
 		break;
