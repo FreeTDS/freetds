@@ -180,8 +180,11 @@ dbrpcparam(DBPROCESS * dbproc, const char paramname[], BYTE status, int db_type,
 	/* "value parameter for dbprcparam() can be NULL, only if the datalen parameter is 0." */
 	DBPERROR_RETURN(value == NULL && datalen != 0, SYBERPNULL);
 	
-	/* nullable types must provide a data length */
-	DBPERROR_RETURN(is_nullable_type(type) && datalen < 0, SYBERPUL);
+	/*
+	 * nullable types must provide a data length.
+	 * GUID and DATE are nullable but have a fixed size, so no length is needed.
+	 */
+	DBPERROR_RETURN(is_nullable_type(type) && !is_fixed_type(type) && datalen < 0, SYBERPUL);
 
 	/* validate maxlen parameter */
 
@@ -434,21 +437,24 @@ param_info_alloc(TDSSOCKET * tds, DBREMOTE_PROC * rpc)
 		 */
 		tds_set_param_type(tds->conn, pcol, temp_type, (p->status & DBRPCRETURN) ? 0 : TDS_MAX(temp_datalen, 0));
 
-		if (p->maxlen > 0)
+		if (p->maxlen > 0) {
 			pcol->column_size = p->maxlen;
-		else {
-			if (is_fixed_type(p->type)) {
-				pcol->column_size = tds_get_size_by_type(p->type);
-			} else {
-				pcol->column_size = p->datalen;
-			}
+		} else if (is_fixed_type(temp_type)) {
+			/* size was set by tds_set_param_type, could be different from the one on the wire */
+			if (!param_is_null)
+				temp_datalen = pcol->column_size;
+		} else if (is_fixed_type(p->type)) {
+			/* type was changed to the nullable one */
+			pcol->column_size = tds_get_size_by_type(p->type);
+		} else {
+			pcol->column_size = p->datalen;
 		}
 		if (p->type == XSYBNVARCHAR)
 			pcol->column_size *= 2;
 		pcol->on_server.column_size = pcol->column_size;
 
 		pcol->column_output = p->status;
-		pcol->column_cur_size = temp_datalen;
+		pcol->column_cur_size = param_is_null ? -1 : temp_datalen;
 
 		prow = param_row_alloc(params, pcol, i, temp_value, temp_datalen);
 

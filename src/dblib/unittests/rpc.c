@@ -167,6 +167,92 @@ bind_param(DBPROCESS *dbproc, struct parameters_t *pb)
 	}
 }
 
+#if defined(DBTDS_7_2)
+/*
+ * Test types which are both fixed and nullable, value can be passed as input,
+ * as output or not passed at all.
+ */
+static void
+test_fixed_nullable(DBPROCESS *dbproc, const char *type_name, int type, BYTE *value)
+{
+	enum { VALUE_IN = 1, VALUE_OUT = 2 };
+	static const char stmt[] = "set @o = coalesce(@i, @o)";
+	char params[64], expected[64], got[64];
+	int flags;
+
+	sprintf(params, "@i %s, @o %s out", type_name, type_name);
+
+	memset(expected, 0, sizeof(expected));
+	if (dbconvert(dbproc, type, value, -1, SYBVARCHAR, (BYTE *) expected, -1) <= 0) {
+		fprintf(stderr, "Failed line %d: dbconvert\n", __LINE__);
+		exit(1);
+	}
+
+	for (flags = 0; flags <= (VALUE_IN | VALUE_OUT); ++flags) {
+		const bool in = (flags & VALUE_IN) != 0;
+		const bool out = (flags & VALUE_OUT) != 0;
+		struct parameters_t bindings[] = {
+			{ "", 0, SYBVARCHAR, -1, sizeof(stmt) - 1, (BYTE *) stmt },
+			{ "", 0, SYBVARCHAR, -1, 0, (BYTE *) params },
+			{ "", 0, 0, -1, 0, NULL },
+			{ "", DBRPCRETURN, 0, -1, 0, NULL },
+			{ NULL, 0, 0, 0, 0, NULL }
+		};
+		struct parameters_t *pb;
+		int len;
+
+		printf("Testing %s, input %s, output %s\n", type_name, in ? "set" : "NULL", out ? "set" : "NULL");
+
+		bindings[1].datalen = (DBINT) strlen(params);
+		bindings[2].type = bindings[3].type = type;
+		if (in) {
+			bindings[2].datalen = -1;
+			bindings[2].value = value;
+		}
+		if (out) {
+			bindings[3].datalen = -1;
+			bindings[3].value = value;
+		}
+
+		if (dbrpcinit(dbproc, "sp_executesql", 0) == FAIL) {
+			fprintf(stderr, "Failed line %d: dbrpcinit\n", __LINE__);
+			exit(1);
+		}
+		for (pb = bindings; pb->name != NULL; pb++)
+			bind_param(dbproc, pb);
+		if (dbrpcsend(dbproc) == FAIL || dbsqlok(dbproc) == FAIL) {
+			fprintf(stderr, "Failed line %d: dbrpcsend\n", __LINE__);
+			exit(1);
+		}
+		while (dbresults(dbproc) != NO_MORE_RESULTS)
+			continue;
+		if (dbnumrets(dbproc) != 1) {
+			fprintf(stderr, "Expected 1 output parameter.\n");
+			exit(1);
+		}
+
+		len = dbretlen(dbproc, 1);
+		if (dbrettype(dbproc, 1) != type) {
+			fprintf(stderr, "Unexpected type %d for %s.\n", dbrettype(dbproc, 1), type_name);
+			exit(1);
+		}
+		if (!in && !out) {
+			if (dbretdata(dbproc, 1) != NULL || len != 0) {
+				fprintf(stderr, "Expected NULL for %s.\n", type_name);
+				exit(1);
+			}
+			continue;
+		}
+		memset(got, 0, sizeof(got));
+		dbconvert(dbproc, type, dbretdata(dbproc, 1), len, SYBVARCHAR, (BYTE *) got, -1);
+		if (strcmp(got, expected) != 0) {
+			fprintf(stderr, "Expected '%s' got '%s' for %s.\n", expected, got, type_name);
+			exit(1);
+		}
+	}
+}
+#endif
+
 TEST_MAIN()
 {
 	LOGINREC *login;
@@ -530,6 +616,25 @@ TEST_MAIN()
 			fprintf(stderr, "Unexpected '%s' results.\n", teststr);
 			exit(1);
 		}
+
+		/* SYBUNIQUE is not defined in public headers */
+		{
+			BYTE guid[16];
+
+			for (i = 0; i < 16; ++i)
+				guid[i] = (BYTE) (i * 17 + 1);
+			test_fixed_nullable(dbproc, "uniqueidentifier", 36, guid);
+		}
+	}
+#endif
+#if defined(DBTDS_7_3)
+	if (num_params == 6 && dbtds(dbproc) >= DBTDS_7_3) {
+		DBDATETIMEALL date;
+
+		memset(&date, 0, sizeof(date));
+		date.date = 45000;
+		date.has_date = 1;
+		test_fixed_nullable(dbproc, "date", SYBMSDATE, (BYTE *) &date);
 	}
 #endif
 

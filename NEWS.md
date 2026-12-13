@@ -11,6 +11,8 @@ User visible (not in a particular order):
     Applications enabling it and passing to `bcp_bind` data already encoded,
     for instance as UTF-16, should bind them as `SYBVARBINARY` instead of a
     character type.
+  - Fix passing not NULL GUID and DATE (`SYBMSDATE`) parameters to
+    `dbrpcparam`, they were refused with error 20114 (`SYBERPUL`).
 
 
 Summary of Changes in release 1.6
