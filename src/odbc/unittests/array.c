@@ -29,8 +29,6 @@ query_test(int flags, SQLRETURN expected, const char *expected_status)
 	SQLULEN processed;
 	RETCODE ret;
 	char status[20];
-	SQLTCHAR *err = (SQLTCHAR *) ODBC_GET(sizeof(odbc_err)*sizeof(SQLTCHAR));
-	SQLTCHAR *state = (SQLTCHAR *) ODBC_GET(sizeof(odbc_sqlstate)*sizeof(SQLTCHAR));
 
 	assert(odbc_stmt != SQL_NULL_HSTMT);
 	odbc_reset_statement();
@@ -72,11 +70,10 @@ query_test(int flags, SQLRETURN expected, const char *expected_status)
 	}
 
 	if (!(flags & FLAG_NO_STAT)) {
-		for (i = 1; CHKGetDiagRec(SQL_HANDLE_STMT, odbc_stmt, i, state, NULL, err, sizeof(odbc_err), NULL, "SINo") != SQL_NO_DATA; ++i) {
+		for (i = 1; CHKGetDiagRecMB(SQL_HANDLE_STMT, odbc_stmt, i, odbc_sqlstate, NULL,
+					    odbc_err, sizeof(odbc_err), NULL, "SINo") != SQL_NO_DATA; ++i) {
 			SQLINTEGER row = 0;
 
-			strcpy(odbc_err, C(err));
-			strcpy(odbc_sqlstate, C(state));
 			CHKGetDiagField(SQL_HANDLE_STMT, odbc_stmt, i, SQL_DIAG_ROW_NUMBER, &row, sizeof(row), NULL, "S");
 
 			if (row == SQL_ROW_NUMBER_UNKNOWN) continue;

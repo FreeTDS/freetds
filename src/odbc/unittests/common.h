@@ -78,6 +78,12 @@ SQLRETURN odbc_check_res(const char *file, int line, SQLRETURN rc, SQLSMALLINT h
 
 SQLSMALLINT odbc_alloc_handle_err_type(SQLSMALLINT type);
 
+/* Always multibyte versions */
+SQLRETURN SQLGetInfoMB(SQLHDBC hdbc, SQLUSMALLINT fInfoType, SQLPOINTER rgbInfoValue, SQLSMALLINT cbInfoValueMax,
+		       SQLSMALLINT * pcbInfoValue);
+SQLRETURN SQLGetDiagRecMB(SQLSMALLINT handleType, SQLHANDLE handle, SQLSMALLINT numRecord, char *szSqlStat,
+			  SQLINTEGER * pfNativeError, char *szErrorMsg, SQLSMALLINT cbErrorMsgMax, SQLSMALLINT * pcbErrorMsg);
+
 #define CHKAllocConnect(a,res) \
 	CHKR2(SQLAllocConnect, (odbc_env,a), SQL_HANDLE_ENV, odbc_env, res)
 #define CHKAllocEnv(a,res) \
@@ -122,6 +128,8 @@ SQLSMALLINT odbc_alloc_handle_err_type(SQLSMALLINT type);
 	CHKR2(SQLGetConnectAttr, (odbc_conn,a,b,c,d), SQL_HANDLE_DBC, odbc_conn, res)
 #define CHKGetDiagRec(a,b,c,d,e,f,g,h,res) \
 	CHKR2(SQLGetDiagRec, (a,b,c,d,e,f,g,h), a, b, res)
+#define CHKGetDiagRecMB(a,b,c,d,e,f,g,h,res) \
+	CHKR2(SQLGetDiagRecMB, (a,b,c,d,e,f,g,h), a, b, res)
 #define CHKGetDiagField(a,b,c,d,e,f,g,res) \
 	CHKR2(SQLGetDiagField, (a,b,c,d,e,f,g), a, b, res)
 #define CHKGetStmtAttr(a,b,c,d,res) \
@@ -171,6 +179,8 @@ SQLRETURN SQLSetStmtOption_nowarning(SQLHSTMT hstmt, SQLSMALLINT option, SQLULEN
 	CHKR2(SQLSetDescField, ((desc),a,b,c,d), SQL_HANDLE_DESC, (desc), res)
 #define CHKGetInfo(a,b,c,d,res) \
 	CHKR2(SQLGetInfo, (odbc_conn,a,b,c,d), SQL_HANDLE_DBC, odbc_conn, res)
+#define CHKGetInfoMB(a,b,c,d,res) \
+	CHKR2(SQLGetInfoMB, (odbc_conn,a,b,c,d), SQL_HANDLE_DBC, odbc_conn, res)
 #define CHKNumParams(a,res) \
 	CHKR2(SQLNumParams, (odbc_stmt,a), SQL_HANDLE_STMT, odbc_stmt, res)
 #define CHKDescribeParam(a,b,c,d,e,res) \

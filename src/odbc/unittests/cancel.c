@@ -20,28 +20,24 @@
 #undef HAVE_ALARM
 #endif
 
-static SQLTCHAR sqlstate[SQL_SQLSTATE_SIZE + 1];
+static char sqlstate[SQL_SQLSTATE_SIZE + 1];
 static tds_mutex mtx;
 
 static void
 getErrorInfo(SQLSMALLINT sqlhdltype, SQLHANDLE sqlhandle)
 {
 	SQLINTEGER naterror = 0;
-	SQLTCHAR msgtext[SQL_MAX_MESSAGE_LENGTH + 1];
+	char msgtext[SQL_MAX_MESSAGE_LENGTH + 1];
 	SQLSMALLINT msgtextl = 0;
 
 	msgtext[0] = 0;
-	SQLGetDiagRec(sqlhdltype,
-			      (SQLHANDLE) sqlhandle,
-			      1,
-			      sqlstate,
-			      &naterror,
-			      msgtext, (SQLSMALLINT) TDS_VECTOR_SIZE(msgtext), &msgtextl);
-	sqlstate[TDS_VECTOR_SIZE(sqlstate)-1] = 0;
+	SQLGetDiagRecMB(sqlhdltype, (SQLHANDLE) sqlhandle, 1, sqlstate, &naterror, msgtext,
+			(SQLSMALLINT) TDS_VECTOR_SIZE(msgtext), &msgtextl);
+	sqlstate[TDS_VECTOR_SIZE(sqlstate) - 1] = 0;
 	fprintf(stderr, "Diagnostic info:\n");
-	fprintf(stderr, "  SQL State: %s\n", C(sqlstate));
+	fprintf(stderr, "  SQL State: %s\n", sqlstate);
 	fprintf(stderr, "  SQL code : %d\n", (int) naterror);
-	fprintf(stderr, "  Message  : %s\n", C(msgtext));
+	fprintf(stderr, "  Message  : %s\n", msgtext);
 }
 
 static void
@@ -177,7 +173,7 @@ Test(bool use_threads, bool return_data)
 		tds_thread_join(wait_thread, NULL);
 
 	getErrorInfo(SQL_HANDLE_STMT, odbc_stmt);
-	if (strcmp(C(sqlstate), "HY008") != 0) {
+	if (strcmp(sqlstate, "HY008") != 0) {
 		fprintf(stderr, "Unexpected sql state returned\n");
 		odbc_disconnect();
 		exit(1);

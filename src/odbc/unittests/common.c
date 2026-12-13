@@ -183,9 +183,8 @@ odbc_report_error(const char *errmsg, int line, const char *file)
 	SQLSMALLINT handletype;
 	SQLHANDLE handle;
 	SQLRETURN ret;
-	SQLTCHAR sqlstate[6];
-	SQLTCHAR msg[256];
-	ODBC_BUF *odbc_buf = NULL;
+	char sqlstate[6];
+	char msg[256];
 
 	if (odbc_stmt) {
 		handletype = SQL_HANDLE_STMT;
@@ -203,11 +202,10 @@ odbc_report_error(const char *errmsg, int line, const char *file)
 		else
 			fprintf(stderr, "%s\n", errmsg);
 	}
-	ret = SQLGetDiagRec(handletype, handle, 1, sqlstate, NULL, msg, TDS_VECTOR_SIZE(msg), NULL);
+	ret = SQLGetDiagRecMB(handletype, handle, 1, sqlstate, NULL, msg, TDS_VECTOR_SIZE(msg), NULL);
 	if (ret == SQL_SUCCESS || ret == SQL_SUCCESS_WITH_INFO)
-		fprintf(stderr, "SQL error %s -- %s\n", C(sqlstate), C(msg));
+		fprintf(stderr, "SQL error %s -- %s\n", sqlstate, msg);
 	odbc_disconnect();
-	ODBC_FREE();
 	exit(1);
 }
 
@@ -215,9 +213,8 @@ static void
 ReportODBCError(const char *errmsg, SQLSMALLINT handletype, SQLHANDLE handle, SQLRETURN rc, int line, const char *file)
 {
 	SQLRETURN ret;
-	SQLTCHAR sqlstate[6];
-	SQLTCHAR msg[256];
-	ODBC_BUF *odbc_buf = NULL;
+	char sqlstate[6];
+	char msg[256];
 
 	if (errmsg[0]) {
 		if (line)
@@ -225,11 +222,10 @@ ReportODBCError(const char *errmsg, SQLSMALLINT handletype, SQLHANDLE handle, SQ
 		else
 			fprintf(stderr, "rc=%d %s\n", (int) rc, errmsg);
 	}
-	ret = SQLGetDiagRec(handletype, handle, 1, sqlstate, NULL, msg, TDS_VECTOR_SIZE(msg), NULL);
+	ret = SQLGetDiagRecMB(handletype, handle, 1, sqlstate, NULL, msg, TDS_VECTOR_SIZE(msg), NULL);
 	if (ret == SQL_SUCCESS || ret == SQL_SUCCESS_WITH_INFO)
-		fprintf(stderr, "SQL error %s -- %s\n", C(sqlstate), C(msg));
+		fprintf(stderr, "SQL error %s -- %s\n", sqlstate, msg);
 	odbc_disconnect();
-	ODBC_FREE();
 	exit(1);
 }
 
@@ -332,42 +328,39 @@ odbc_command_with_result(HSTMT stmt, const char *command)
 	return ret;
 }
 
-static int ms_db = -1;
 bool
 odbc_db_is_microsoft(void)
 {
-	ODBC_BUF *odbc_buf = NULL;
-	SQLTCHAR buf[64];
-	SQLSMALLINT len;
-	int i;
+	static int ms_db = -1;
 
 	if (ms_db < 0) {
+		char buf[64];
+		SQLSMALLINT len;
+		int i;
+
 		buf[0] = 0;
-		CHKGetInfo(SQL_DBMS_NAME, buf, sizeof(buf), &len, "S");
+		CHKGetInfoMB(SQL_DBMS_NAME, buf, sizeof(buf), &len, "S");
 		for (i = 0; buf[i]; ++i)
 			buf[i] = tolower(buf[i]);
-		ms_db = (strstr(C(buf), "microsoft") != NULL);
+		ms_db = (strstr(buf, "microsoft") != NULL);
 	}
-	ODBC_FREE();
 	return !!ms_db;
 }
 
 bool
 odbc_driver_is_freetds(void)
 {
-	ODBC_BUF *odbc_buf = NULL;
-	SQLTCHAR buf[64];
+	char buf[64];
 	SQLSMALLINT len;
 	int i;
 
 	if (freetds_driver < 0) {
 		buf[0] = 0;
-		CHKGetInfo(SQL_DRIVER_NAME, buf, sizeof(buf), &len, "S");
+		CHKGetInfoMB(SQL_DRIVER_NAME, buf, sizeof(buf), &len, "S");
 		for (i = 0; buf[i]; ++i)
 			buf[i] = tolower(buf[i]);
-		freetds_driver = (strstr(C(buf), "tds") != NULL);
+		freetds_driver = (strstr(buf, "tds") != NULL);
 	}
-	ODBC_FREE();
 	return !!freetds_driver;
 }
 
@@ -500,13 +493,11 @@ const char *
 odbc_db_version(void)
 {
 	if (!db_str_version[0]) {
-		ODBC_BUF *odbc_buf = NULL;
-		SQLTCHAR buf[32];
+		char buf[32];
 		SQLSMALLINT version_len;
 
-		CHKGetInfo(SQL_DBMS_VER, buf, sizeof(buf), &version_len, "S");
-		strcpy(db_str_version, C(buf));
-		ODBC_FREE();
+		CHKGetInfoMB(SQL_DBMS_VER, buf, sizeof(buf), &version_len, "S");
+		strcpy(db_str_version, buf);
 	}
 
 	return db_str_version;
@@ -581,25 +572,22 @@ void
 odbc_check_cursor(void)
 {
 	SQLRETURN retcode;
-	ODBC_BUF *odbc_buf = NULL;
 
 	retcode = SQLSetStmtAttr(odbc_stmt, SQL_ATTR_CONCURRENCY, (SQLPOINTER) SQL_CONCUR_ROWVER, 0);
 	if (retcode != SQL_SUCCESS) {
-		SQLTCHAR output[256];
-		SQLTCHAR sqlstate[6];
+		char output[256];
+		char sqlstate[6];
 
-		CHKGetDiagRec(SQL_HANDLE_STMT, odbc_stmt, 1, sqlstate, NULL, output, TDS_VECTOR_SIZE(output), NULL, "S");
+		CHKGetDiagRecMB(SQL_HANDLE_STMT, odbc_stmt, 1, sqlstate, NULL, output, TDS_VECTOR_SIZE(output), NULL, "S");
 		sqlstate[5] = 0;
-		if (strcmp(C(sqlstate), "01S02") == 0) {
+		if (strcmp(sqlstate, "01S02") == 0) {
 			printf("Your connection seems to not support cursors, probably you are using wrong protocol version or Sybase\n");
 			odbc_disconnect();
-			ODBC_FREE();
 			odbc_test_skipped();
 		}
 		ReportODBCError("SQLSetStmtAttr", SQL_HANDLE_STMT, odbc_stmt, retcode, __LINE__, __FILE__);
 	}
 	odbc_reset_statement();
-	ODBC_FREE();
 }
 
 SQLRETURN
@@ -678,19 +666,12 @@ char odbc_sqlstate[6];
 void
 odbc_read_error(void)
 {
-	ODBC_BUF *odbc_buf = NULL;
-	SQLTCHAR *err = (SQLTCHAR *) ODBC_GET(sizeof(odbc_err)*sizeof(SQLTCHAR));
-	SQLTCHAR *state = (SQLTCHAR *) ODBC_GET(sizeof(odbc_sqlstate)*sizeof(SQLTCHAR));
-
 	memset(odbc_err, 0, sizeof(odbc_err));
 	memset(odbc_sqlstate, 0, sizeof(odbc_sqlstate));
 	if (odbc_stmt != SQL_NULL_HSTMT)
-		CHKGetDiagRec(SQL_HANDLE_STMT, odbc_stmt, 1, state, NULL, err, sizeof(odbc_err), NULL, "SI");
+		CHKGetDiagRecMB(SQL_HANDLE_STMT, odbc_stmt, 1, odbc_sqlstate, NULL, odbc_err, sizeof(odbc_err), NULL, "SI");
 	else
-		CHKGetDiagRec(SQL_HANDLE_DBC, odbc_conn, 1, state, NULL, err, sizeof(odbc_err), NULL, "SI");
-	strcpy(odbc_err, C(err));
-	strcpy(odbc_sqlstate, C(state));
-	ODBC_FREE();
+		CHKGetDiagRecMB(SQL_HANDLE_DBC, odbc_conn, 1, odbc_sqlstate, NULL, odbc_err, sizeof(odbc_err), NULL, "SI");
 	printf("Message: '%s' %s\n", odbc_sqlstate, odbc_err);
 }
 
@@ -1103,4 +1084,22 @@ odbc_swap_stmts(SQLHSTMT *a, SQLHSTMT *b)
 	SQLHSTMT tmp = *a;
 	*a = *b;
 	*b = tmp;
+}
+
+/* These functions must be last as they required undefining some macros we can't restore back */
+
+#undef SQLGetInfo
+SQLRETURN
+SQLGetInfoMB(SQLHDBC hdbc, SQLUSMALLINT fInfoType, SQLPOINTER rgbInfoValue, SQLSMALLINT cbInfoValueMax, SQLSMALLINT *pcbInfoValue)
+{
+	return SQLGetInfo(hdbc, fInfoType, rgbInfoValue, cbInfoValueMax, pcbInfoValue);
+}
+
+#undef SQLGetDiagRec
+SQLRETURN
+SQLGetDiagRecMB(SQLSMALLINT handleType, SQLHANDLE handle, SQLSMALLINT numRecord, char *szSqlStat, SQLINTEGER *pfNativeError,
+		char *szErrorMsg, SQLSMALLINT cbErrorMsgMax, SQLSMALLINT *pcbErrorMsg)
+{
+	return SQLGetDiagRec(handleType, handle, numRecord, (SQLCHAR *) szSqlStat, pfNativeError, (SQLCHAR *) szErrorMsg,
+			     cbErrorMsgMax, pcbErrorMsg);
 }

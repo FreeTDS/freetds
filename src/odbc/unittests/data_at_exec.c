@@ -5,6 +5,7 @@
 #include "common.h"
 
 #include <ctype.h>
+#include <freetds/utils/ascii.h>
 
 /*
  * Execute the prepared statement passing a SQL_C_CHAR value for a
@@ -691,19 +692,12 @@ check_struct_parameter(SQLSMALLINT c_type, SQLSMALLINT sql_type, SQLULEN column_
 static bool
 driver_is_ms_legacy(void)
 {
-	ODBC_BUF *odbc_buf = NULL;
-	SQLTCHAR buf[64];
+	char buf[64];
 	SQLSMALLINT len;
-	int i;
-	bool res;
 
 	buf[0] = 0;
-	CHKGetInfo(SQL_DRIVER_NAME, buf, sizeof(buf), &len, "S");
-	for (i = 0; buf[i]; ++i)
-		buf[i] = tolower(buf[i]);
-	res = strcmp(C(buf), "sqlsrv32.dll") == 0;
-	ODBC_FREE();
-	return res;
+	CHKGetInfoMB(SQL_DRIVER_NAME, buf, sizeof(buf), &len, "S");
+	return strcmp(tds_ascii_strupr(buf), "SQLSRV32.DLL") == 0;
 }
 
 /* ODBC C structures converted before being sent. */
