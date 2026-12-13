@@ -260,6 +260,48 @@ test_hex_binary(void)
 	odbc_reset_statement();
 }
 
+/*
+ * Verify that SQLCancel clears an incomplete hexadecimal byte
+ * before the next execution of the same prepared statement.
+ */
+static void
+test_hex_cancel_nibble(void)
+{
+	SQLLEN ind = SQL_LEN_DATA_AT_EXEC(2);
+	char token_value;
+	SQLPOINTER token = &token_value;
+	SQLPOINTER returned_token = NULL;
+
+	/* Odd-nibble retention is specific to FreeTDS. */
+	if (!odbc_driver_is_freetds())
+		return;
+
+	CHKPrepare(T("SELECT 1 WHERE ? = 0x12"), SQL_NTS, "S");
+	CHKBindParameter(1, SQL_PARAM_INPUT, SQL_C_CHAR, SQL_VARBINARY, 1, 0, token, 2, &ind, "S");
+	CHKExecute("Ne");
+	CHKParamData(&returned_token, "Ne");
+	if (returned_token != token) {
+		fprintf(stderr, "Unexpected initial hex token: expected %p, got %p\n", token, returned_token);
+		exit(1);
+	}
+	CHKPutData("A", 1, "S");
+	CHKCancel("S");
+
+	/* The pending A must not affect the next execution's 0x12. */
+	CHKExecute("Ne");
+	returned_token = NULL;
+	CHKParamData(&returned_token, "Ne");
+	if (returned_token != token) {
+		fprintf(stderr, "Unexpected repeated hex token: expected %p, got %p\n", token, returned_token);
+		exit(1);
+	}
+	CHKPutData("12", 2, "S");
+	CHKParamData(&returned_token, "S");
+	CHKFetch("S");
+	CHKFetch("No");
+	odbc_reset_statement();
+}
+
 /* SQL_NUMERIC_STRUCT cannot be sent in pieces. */
 static void
 test_numeric_pieces(void)
@@ -726,6 +768,7 @@ TEST_MAIN()
 	test_cancel();
 	test_conversion_errors();
 	test_hex_binary();
+	test_hex_cancel_nibble();
 	test_numeric_pieces();
 	test_varbinary();
 	test_wvarchar();
