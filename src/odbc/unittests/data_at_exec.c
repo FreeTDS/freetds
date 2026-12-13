@@ -303,6 +303,48 @@ test_hex_cancel_nibble(void)
 	odbc_reset_statement();
 }
 
+/* Verify that normal parameter completion discards an unmatched hex nibble. */
+static void
+test_hex_complete_nibble(void)
+{
+	SQLLEN ind1 = SQL_LEN_DATA_AT_EXEC(3);
+	SQLLEN ind2 = SQL_LEN_DATA_AT_EXEC(4);
+	char token_value1, token_value2;
+	SQLPOINTER token1 = &token_value1;
+	SQLPOINTER token2 = &token_value2;
+	SQLPOINTER returned_token = NULL;
+
+	/* Microsoft drivers handle incomplete hexadecimal pairs differently. */
+	if (!odbc_driver_is_freetds())
+		return;
+
+	CHKPrepare(T("SELECT 1 WHERE ? = 0xAB AND ? = 0x1234"), SQL_NTS, "S");
+	CHKBindParameter(1, SQL_PARAM_INPUT, SQL_C_CHAR, SQL_VARBINARY, 2, 0, token1, 3, &ind1, "S");
+	CHKBindParameter(2, SQL_PARAM_INPUT, SQL_C_CHAR, SQL_VARBINARY, 2, 0, token2, 4, &ind2, "S");
+	CHKExecute("Ne");
+	CHKParamData(&returned_token, "Ne");
+	if (returned_token != token1) {
+		fprintf(stderr, "Unexpected first hex token: expected %p, got %p\n", token1, returned_token);
+		exit(1);
+	}
+	CHKPutData("AB", 2, "S");
+	CHKPutData("C", 1, "S");
+
+	/* Completing the first parameter must clear its pending C nibble. */
+	returned_token = NULL;
+	CHKParamData(&returned_token, "Ne");
+	if (returned_token != token2) {
+		fprintf(stderr, "Unexpected second hex token: expected %p, got %p\n", token2, returned_token);
+		exit(1);
+	}
+	CHKPutData("12", 2, "S");
+	CHKPutData("34", 2, "S");
+	CHKParamData(&returned_token, "S");
+	CHKFetch("S");
+	CHKFetch("No");
+	odbc_reset_statement();
+}
+
 /* SQL_NUMERIC_STRUCT cannot be sent in pieces. */
 static void
 test_numeric_pieces(void)
@@ -770,6 +812,8 @@ TEST_MAIN()
 	test_hex_binary();
 	printf("Testing hex_cancel_nibble...\n");
 	test_hex_cancel_nibble();
+	printf("Testing hex_complete_nibble...\n");
+	test_hex_complete_nibble();
 	printf("Testing numeric_pieces...\n");
 	test_numeric_pieces();
 	printf("Testing varbinary...\n");
