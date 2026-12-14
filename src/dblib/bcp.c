@@ -2054,14 +2054,18 @@ _bcp_readfmt_colinfo(DBPROCESS * dbproc, char *buf, BCP_HOSTCOLINFO * ci)
 			break;
 		case COLUMN_LEN:
 			ci->column_len = atoi(tok);
-			whichcol = TERMINATOR;
-			break;
-		case TERMINATOR:
 
+			/* terminator can contain spaces and tabs, do not split it, get the rest of the line */
+			whichcol = TERMINATOR;
+			tok = strtok_r(NULL, "", &lasts);
+			continue;
+
+		case TERMINATOR:
+			tok += strspn(tok, " \t");
 			if (*tok++ != '\"')
 				return (FALSE);
 
-			for (i = 0; *tok != '\"' && i < sizeof(term); i++) {
+			for (i = 0; *tok != '\"' && *tok != '\0' && i < sizeof(term); i++) {
 				if (*tok == '\\') {
 					tok++;
 					switch (*tok) {
@@ -2079,6 +2083,13 @@ _bcp_readfmt_colinfo(DBPROCESS * dbproc, char *buf, BCP_HOSTCOLINFO * ci)
 						break;
 					case '0':
 						term[i] = '\0';
+						break;
+					case 'a':
+						term[i] = '\a';
+						break;
+					case '\'':
+					case '\"':
+						term[i] = *tok;
 						break;
 					default:
 						return (FALSE);
@@ -2101,8 +2112,10 @@ _bcp_readfmt_colinfo(DBPROCESS * dbproc, char *buf, BCP_HOSTCOLINFO * ci)
 				memcpy(ci->terminator, term, i);
 			}
 
+			/* continue after the closing quote */
 			whichcol = TAB_COLNUM;
-			break;
+			tok = strtok_r(tok + 1, " \t", &lasts);
+			continue;
 
 		case TAB_COLNUM:
 			ci->tab_colnum = atoi(tok);
