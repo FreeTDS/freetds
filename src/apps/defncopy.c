@@ -1051,6 +1051,7 @@ get_login(char *argv0, OPTIONS *options)
 	}
 
 	DBSETLAPP(login, options->appname);
+	DBSETLCHARCONV(login, TRUE);
 
 	if (-1 != gethostname(options->hostname, sizeof(options->hostname))) {
 		DBSETLHOST(login, options->hostname);

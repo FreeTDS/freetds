@@ -1083,13 +1083,15 @@ _bcp_check_eof(DBPROCESS * dbproc, TDSFILESTREAM* stream, int icol)
  * SYBEBCOR is reported, as Sybase library does. Any other conversion
  * producing data too long is an error (SYBECOFL).
  *
+ * \param conv conversion to apply to character data, from client to server encoding.
+ *        NULL if data are already in server encoding.
  * \param truncated if not NULL, set to true if data were truncated, false otherwise.
  */
 static TDSRET
-_bcp_convert_in(DBPROCESS *dbproc, TDS_SERVER_TYPE srctype, const TDS_CHAR *src, TDS_UINT srclen,
-		TDS_SERVER_TYPE desttype, TDSCOLUMN *col, bool *truncated)
+_bcp_convert_in(DBPROCESS *dbproc, TDS_SERVER_TYPE srctype, const void *src, TDS_UINT srclen,
+		TDS_SERVER_TYPE desttype, TDSCOLUMN *col, TDSICONV *conv, bool *truncated)
 {
-	bool variable = true;
+	bool variable;
 	CONV_RESULT cr, *p_cr;
 	TDS_INT len;
 	BCPCOLDATA *coldata = col->bcp_column_data;
@@ -1102,13 +1104,40 @@ _bcp_convert_in(DBPROCESS *dbproc, TDS_SERVER_TYPE srctype, const TDS_CHAR *src,
 		variable = false;
 		p_cr = (CONV_RESULT *) coldata->data;
 	} else {
+		variable = true;
 		p_cr = &cr;
+	}
+
+	/*
+	 * Conversion to numeric requires precision and scale of the result.
+	 * Set them every time as a failed conversion can change them.
+	 */
+	if (is_numeric_type(desttype)) {
+		p_cr->n.precision = col->column_prec;
+		p_cr->n.scale = col->column_scale;
 	}
 
 	len = tds_convert(dbproc->tds_socket->conn->tds_ctx, srctype, src, srclen, desttype, p_cr);
 	if (len < 0) {
 		_dblib_convert_err(dbproc, len);
 		return TDS_FAIL;
+	}
+
+	/* convert character data to server encoding */
+	if (conv && len > 0 && is_char_type(desttype)) {
+		size_t out_len;
+		const char *converted = tds_convert_string(dbproc->tds_socket, conv, cr.c, len, &out_len);
+
+		if (!converted) {
+			free(cr.c);
+			dbperror(dbproc, SYBECSYN, 0);
+			return TDS_FAIL;
+		}
+		if (converted != cr.c) {
+			free(cr.c);
+			cr.c = (TDS_CHAR *) converted;
+		}
+		len = (TDS_INT) out_len;
 	}
 
 	if (variable && len > col->on_server.column_size) {
@@ -1178,6 +1207,31 @@ rtrim_bcpcol(TDSCOLUMN *bcpcol)
 		}
 		bcpcol->bcp_column_data->datalen = rtrim_u16(data, bcpcol->bcp_column_data->datalen, space);
 	}
+}
+
+/**
+ * Get a numeric from data read from a file.
+ *
+ * The length must be the one required by the precision. The number is stored
+ * in big endian so filling shorter data would change its value.
+ * The full structure is accepted too, the bytes at the end are not used.
+ *
+ * \return false if data are not valid.
+ */
+static bool
+_bcp_get_numeric(TDS_NUMERIC *num, const void *data, int len)
+{
+	if (len < 1 || len > (int) sizeof(*num))
+		return false;
+
+	/* conversions read the full structure */
+	memset(num, 0, sizeof(*num));
+	memcpy(num, data, len);
+
+	if (num->precision < 1 || num->precision > MAXPRECISION || num->scale > num->precision)
+		return false;
+
+	return len == (int) sizeof(*num) || len == tds_numeric_bytes_per_prec[num->precision] + 2;
 }
 
 /** 
@@ -1382,7 +1436,8 @@ _bcp_read_hostfile(DBPROCESS *dbproc, TDSFILESTREAM *stream, bool *row_error, bo
 			 *    because English dates expressed as UTF-8 strings are indistinguishable from the ASCII.  
 			 */
 		} else {	/* Length known due to being a fixed field and/or prefixed. */
-			assert(collen > 0);	// The above logic should guarantee this.
+			/* Can be 0 for empty values */
+			assert(collen >= 0);
 
 			coldata = tds_new(TDS_CHAR, 1 + collen);
 			if (coldata == NULL) {
@@ -1392,7 +1447,7 @@ _bcp_read_hostfile(DBPROCESS *dbproc, TDSFILESTREAM *stream, bool *row_error, bo
 			}
 
 			tdsdump_log(TDS_DBG_FUNC, "Reading %d bytes from hostfile.\n", collen);
-			if (tds_file_stream_read_raw(stream, coldata, collen) != collen) {
+			if (collen > 0 && tds_file_stream_read_raw(stream, coldata, collen) != collen) {
 				free(coldata);
 				return _bcp_check_eof(dbproc, stream, i);
 			}
@@ -1416,13 +1471,33 @@ _bcp_read_hostfile(DBPROCESS *dbproc, TDSFILESTREAM *stream, bool *row_error, bo
 			} else {
 				TDSRET rc;
 				TDS_SERVER_TYPE desttype;
+				TDSICONV *conv = NULL;
 				bool truncated;
+				const void *src = coldata;
+				TDS_NUMERIC num;
 
 				desttype = tds_get_conversion_type(bcpcol->column_type, bcpcol->column_size);
 
+				if (is_numeric_type(hostcol->datatype)) {
+					src = &num;
+					if (!_bcp_get_numeric(&num, coldata, collen)) {
+						dbperror(dbproc, SYBECSYN, 0);
+						goto row_failed;
+					}
+				}
+
+				/*
+				 * Character data with a terminator were already converted to server
+				 * encoding reading the file, other character and binary data are
+				 * copied as they are. Data of other types are converted to
+				 * characters by tds_convert so they need to be encoded.
+				 */
+				if (!is_char_type(hostcol->datatype) && !is_binary_type(hostcol->datatype))
+					conv = bcpcol->char_conv;
+
 				/* _bcp_convert_in truncates data too long for the server column */
-				rc = _bcp_convert_in(dbproc, hostcol->datatype, (const TDS_CHAR *) coldata, collen,
-						     desttype, bcpcol, &truncated);
+				rc = _bcp_convert_in(dbproc, hostcol->datatype, src, collen,
+						     desttype, bcpcol, conv, &truncated);
 				if (truncated) {
 					tdsdump_log(TDS_DBG_INFO1,
 						    "Warning: _bcp_read_hostfile: %d bytes at offset 0x%" PRIx64
@@ -1431,6 +1506,7 @@ _bcp_read_hostfile(DBPROCESS *dbproc, TDSFILESTREAM *stream, bool *row_error, bo
 					truncation_warning = true;
 				}
 				if (TDS_FAILED(rc)) {
+row_failed:
 					hostcol->column_error = HOST_COL_CONV_ERROR;
 					*row_error = true;
 					tdsdump_log(TDS_DBG_FUNC,
@@ -1978,14 +2054,18 @@ _bcp_readfmt_colinfo(DBPROCESS * dbproc, char *buf, BCP_HOSTCOLINFO * ci)
 			break;
 		case COLUMN_LEN:
 			ci->column_len = atoi(tok);
-			whichcol = TERMINATOR;
-			break;
-		case TERMINATOR:
 
+			/* terminator can contain spaces and tabs, do not split it, get the rest of the line */
+			whichcol = TERMINATOR;
+			tok = strtok_r(NULL, "", &lasts);
+			continue;
+
+		case TERMINATOR:
+			tok += strspn(tok, " \t");
 			if (*tok++ != '\"')
 				return (FALSE);
 
-			for (i = 0; *tok != '\"' && i < sizeof(term); i++) {
+			for (i = 0; *tok != '\"' && *tok != '\0' && i < sizeof(term); i++) {
 				if (*tok == '\\') {
 					tok++;
 					switch (*tok) {
@@ -2003,6 +2083,13 @@ _bcp_readfmt_colinfo(DBPROCESS * dbproc, char *buf, BCP_HOSTCOLINFO * ci)
 						break;
 					case '0':
 						term[i] = '\0';
+						break;
+					case 'a':
+						term[i] = '\a';
+						break;
+					case '\'':
+					case '\"':
+						term[i] = *tok;
 						break;
 					default:
 						return (FALSE);
@@ -2025,8 +2112,10 @@ _bcp_readfmt_colinfo(DBPROCESS * dbproc, char *buf, BCP_HOSTCOLINFO * ci)
 				memcpy(ci->terminator, term, i);
 			}
 
+			/* continue after the closing quote */
 			whichcol = TAB_COLNUM;
-			break;
+			tok = strtok_r(tok + 1, " \t", &lasts);
+			continue;
 
 		case TAB_COLNUM:
 			ci->tab_colnum = atoi(tok);
@@ -2321,6 +2410,7 @@ _bcp_get_col_data(TDSBCPINFO *bcpinfo, TDSCOLUMN *bindcol, int index TDS_UNUSED,
 	int bytes_read;
 	BYTE *dataptr;
 	DBPROCESS *dbproc = (DBPROCESS *) bcpinfo->parent;
+	TDSICONV *conv;
 	TDSRET rc;
 
 	tdsdump_log(TDS_DBG_FUNC, "_bcp_get_col_data(%p, %p)\n", bcpinfo, bindcol);
@@ -2406,10 +2496,16 @@ _bcp_get_col_data(TDSBCPINFO *bcpinfo, TDSCOLUMN *bindcol, int index TDS_UNUSED,
 	 * Like MS, binary data is copied as is to character columns, not
 	 * converted to hexadecimal. Unicode columns are not changed.
 	 */
-	if (is_binary_type(coltype) && is_ascii_type(desttype))
+	conv = bindcol->char_conv;
+	if (is_binary_type(coltype) && is_ascii_type(desttype)) {
 		coltype = SYBCHAR;
+		conv = NULL;
+	} else if (is_char_type(coltype) && !dbproc->convert_char) {
+		/* application did not ask for the conversion, data should be already encoded */
+		conv = NULL;
+	}
 
-	rc = _bcp_convert_in(dbproc, coltype, (const TDS_CHAR *) dataptr, collen, desttype, bindcol, NULL);
+	rc = _bcp_convert_in(dbproc, coltype, dataptr, collen, desttype, bindcol, conv, NULL);
 	if (TDS_FAILED(rc))
 		return rc;
 	rtrim_bcpcol(bindcol);

@@ -46,28 +46,25 @@ cleanup(void)
 	unlink(output_fn());
 	unlink(input_fn());
 	unlink("error");
+	unlink("native.bcp");
+	unlink("format.fmt");
 }
 
 static void
-freebcp(const char *object_name, const char *input_data, const char *added_options)
+freebcp(const char *object_name, const char *direction, const char *file_name, const char *added_options)
 {
 	char cmd[2048];
 	char *const end = cmd + sizeof(cmd) - 1;
 	char *p;
-	FILE *f;
-
-	/* empty input */
-	f = fopen(input_fn(), "w");
-	assert(f);
-	fputs(input_data, f);
-	fclose(f);
 
 	strcpy(cmd, VMS_APP_EXE_INVOKE "freebcp" EXE_SUFFIX);
 	p = strchr(cmd, 0);
 	p = add_string(p, end, " ");
 	p = quote_arg(p, end, object_name);
-	p = add_string(p, end, " in ");
-	p = add_string(p, end, input_fn());
+	p = add_string(p, end, " ");
+	p = add_string(p, end, direction);
+	p = add_string(p, end, " ");
+	p = add_string(p, end, file_name);
 	p = add_string(p, end, " ");
 	p = add_string(p, end, added_options);
 	p = add_server(p, end);
@@ -77,6 +74,20 @@ freebcp(const char *object_name, const char *input_data, const char *added_optio
 		fprintf(stderr, "Failed command\n");
 		exit(EXIT_FAILURE);
 	}
+}
+
+static void
+freebcp_in(const char *object_name, const char *input_data, const char *added_options)
+{
+	FILE *f;
+
+	/* text mode, on Windows freebcp -c uses \r\n as default row terminator */
+	f = fopen(input_fn(), "w");
+	assert(f);
+	fputs(input_data, f);
+	fclose(f);
+
+	freebcp(object_name, "in", input_fn(), added_options);
 	unlink(input_fn());
 }
 
@@ -127,8 +138,98 @@ test_error(void)
 
 	tsql(clean);
 	tsql("CREATE TABLE bcp_in(num INT NOT NULL)\n");
-	freebcp("bcp_in", "123\nerror\nother error\n", "-c -e error ");
+	freebcp_in("bcp_in", "123\nerror\nother error\n", "-c -e error ");
 	compare_error("error\n\nother error\n\n");
+	tsql(clean);
+}
+
+/* same characters loaded using different character sets must be stored in the same way */
+static void
+test_charset(void)
+{
+	static const char clean[] = "IF OBJECT_ID('bcp_charset') IS NOT NULL DROP TABLE bcp_charset\n";
+	char *output;
+
+	tsql(clean);
+	tsql("CREATE TABLE bcp_charset(s VARCHAR(20) NOT NULL)\n");
+	freebcp_in("bcp_charset", "caf\xe9\n", "-c -C ISO-8859-1 ");
+	freebcp_in("bcp_charset", "caf\xc3\xa9\n", "-c -C UTF-8 ");
+	output = tsql_out("SELECT 'rows', COUNT(*), COUNT(DISTINCT s) FROM bcp_charset\n");
+	normalize_spaces(output);
+	if (!strstr(output, "rows 2 1")) {
+		fprintf(stderr, "Wrong data\n exp: 'rows 2 1'\n got: '%s'\n", output);
+		exit(EXIT_FAILURE);
+	}
+	free(output);
+	tsql(clean);
+}
+
+/* check terminators in format files, first as written in the format file, then as expected in the data file */
+static void
+test_format_terminators(void)
+{
+	static const char clean[] = "IF OBJECT_ID('bcp_format') IS NOT NULL DROP TABLE bcp_format\n";
+	static const struct
+	{
+		const char *format, *data;
+	} terminators[] = {
+		{"\\t", "\t"},
+		{" ", " "},
+		{"\t", "\t"},
+		{"; ;", "; ;"},
+		{" \\t ", " \t "},
+		{"\\\"", "\""},
+		{"\\\" \\\"", "\" \""},
+		{"\\'", "'"},
+		{"\\a", "\a"},
+		{"\\\\", "\\"},
+	};
+	char expected[64], data[64];
+	char *output;
+	size_t i, len;
+	FILE *f;
+
+	for (i = 0; i < TDS_VECTOR_SIZE(terminators); ++i) {
+		printf("Testing terminator \"%s\"\n", terminators[i].format);
+
+		f = fopen("format.fmt", "w");
+		assert(f);
+		fprintf(f, "10.0\n2\n");
+		fprintf(f, "1\tSYBCHAR\t0\t20\t\"%s\"\t1\ta\n", terminators[i].format);
+		fprintf(f, "2 SYBCHAR 0 20 \"\\n\" 2 b\n");
+		fclose(f);
+
+		tsql(clean);
+		tsql("CREATE TABLE bcp_format(a VARCHAR(20) NULL, b VARCHAR(20) NULL)\n");
+
+		/* binary mode, terminators in format files are not changed on Windows */
+		sprintf(expected, "one%stwo\n", terminators[i].data);
+		f = fopen(input_fn(), "wb");
+		assert(f);
+		fputs(expected, f);
+		fclose(f);
+		freebcp("bcp_format", "in", input_fn(), "-f format.fmt ");
+		unlink(input_fn());
+
+		output = tsql_out("SELECT 'rows', COUNT(*) FROM bcp_format WHERE a = 'one' AND b = 'two'\n");
+		normalize_spaces(output);
+		if (!strstr(output, "rows 1")) {
+			fprintf(stderr, "Wrong data\n exp: 'rows 1'\n got: '%s'\n", output);
+			exit(EXIT_FAILURE);
+		}
+		free(output);
+
+		freebcp("bcp_format", "out", "native.bcp", "-f format.fmt ");
+		f = fopen("native.bcp", "rb");
+		assert(f);
+		len = fread(data, 1, sizeof(data) - 1, f);
+		fclose(f);
+		data[len] = 0;
+		if (strcmp(data, expected) != 0) {
+			fprintf(stderr, "Wrong file\n exp: '%s'\n got: '%s'\n", expected, data);
+			exit(EXIT_FAILURE);
+		}
+	}
 	tsql(clean);
 }
 
@@ -141,6 +242,8 @@ TEST_MAIN()
 		return 1;
 
 	test_error();
+	test_charset();
+	test_format_terminators();
 
 	cleanup();
 	return 0;

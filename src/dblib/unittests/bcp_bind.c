@@ -1,7 +1,7 @@
 /*
  * Purpose: Test bcp_bind argument checks, results were compared with Sybase library (DBVERSION_100)
  * and MS ODBC bcp functions
- * Functions: bcp_bind bcp_done bcp_init bcp_sendrow
+ * Functions: bcp_bind bcp_colfmt bcp_columns bcp_done bcp_exec bcp_init bcp_sendrow
  */
 
 #include "common.h"
@@ -122,6 +122,38 @@ test(const test_case *t)
 	}
 }
 
+/* load a single value from a native file, data must be converted to the encoding of the column */
+static void
+test_file(const char *table, int type, const void *value, size_t len, const char *expected)
+{
+	static const char file_name[] = "bcp_bind.dat";
+	char sql[64];
+	DBINT rows = 0;
+	FILE *f;
+
+	printf("Test file, table %s type %d\n", table, type);
+
+	sprintf(sql, "truncate table %s", table);
+	exec_sql(sql);
+
+	f = fopen(file_name, "wb");
+	assert(f);
+	assert(fwrite(value, 1, len, f) == len);
+	fclose(f);
+
+	assert(bcp_init(dbproc, table, file_name, NULL, DB_IN) == SUCCEED);
+	assert(bcp_columns(dbproc, 1) == SUCCEED);
+	assert(bcp_colfmt(dbproc, 1, type, 0, -1, NULL, 0, 1) == SUCCEED);
+	assert(bcp_exec(dbproc, &rows) == SUCCEED);
+	assert(rows == 1);
+	unlink(file_name);
+
+	if (strcmp(read_back(table), expected) != 0) {
+		fprintf(stderr, "file type %d: wrong result '%s' expected '%s'\n", type, read_back(table), expected);
+		exit(1);
+	}
+}
+
 static DBINT int_value = 123456;
 static DBINT int_value256 = 256;
 static DBFLT8 flt_value = 1234.0;
@@ -190,7 +222,49 @@ static const test_case tests[] = {
 	{__LINE__, "bcp_bind_str", SYBBINARY, str_value, 0, -1, "", 1, 0, 0, "hello world"},
 	{__LINE__, "bcp_bind_str", SYBVARBINARY, str_prefix, 1, -1, NULL, 0, 0, 0, "hello"},
 	{__LINE__, "bcp_bind_str", SYBIMAGE, str_value, 0, 5, NULL, 0, 0, 0, "hello"},
+
+	/* data are converted to the encoding of the column */
+	{__LINE__, "bcp_bind_nstr", SYBVARCHAR, str_value, 0, 5, NULL, 0, 0, 0, "hello"},
+	{__LINE__, "bcp_bind_nstr", SYBCHAR, str_value, 0, 4, NULL, 0, 0, 0, "hell"},
+	{__LINE__, "bcp_bind_nstr", SYBTEXT, str_value, 0, -1, "", 1, 0, 0, "hello world"},
+	{__LINE__, "bcp_bind_nstr", SYBINT4, &int_value, 0, -1, NULL, 0, 0, 0, "123456"},
 };
+
+/* data with non ASCII characters, in ISO-8859-1 */
+static const test_case non_ascii_tests[] = {
+	{__LINE__, "bcp_bind_nstr", SYBVARCHAR, "caf\xe9", 0, -1, "", 1, 0, 0, "caf\xe9"},
+	{__LINE__, "bcp_bind_str", SYBVARCHAR, "caf\xe9", 0, -1, "", 1, 0, 0, "caf\xe9"},
+};
+
+/* check character data are converted only if requested by the application */
+static void
+test_conv_option(LOGINREC *login)
+{
+	/* data to pass to get "hi" in a NVARCHAR column */
+	static const test_case converted = { __LINE__, "bcp_bind_nstr", SYBVARCHAR, "hi", 0, 2, NULL, 0, 0, 0, "hi" };
+	static const test_case encoded = { __LINE__, "bcp_bind_nstr", SYBVARCHAR, "h\0i\0", 0, 4, NULL, 0, 0, 0, "hi" };
+
+	/* these do not depend on the option */
+	static const test_case binary = { __LINE__, "bcp_bind_nstr", SYBVARBINARY, "h\0i\0", 0, 4, NULL, 0, 0, 0, "hi" };
+	static const test_case integer = { __LINE__, "bcp_bind_nstr", SYBINT4, &int_value, 0, -1, NULL, 0, 0, 0, "123456" };
+
+	DBPROCESS *saved = dbproc;
+	int enabled;
+
+	for (enabled = 1; enabled >= 0; --enabled) {
+		printf("Test conversion, enabled %d\n", enabled);
+		DBSETLCHARCONV(login, enabled);
+		dbproc = dbopen(login, SERVER);
+		assert(dbproc);
+		if (strlen(DATABASE))
+			dbuse(dbproc, DATABASE);
+		test(enabled ? &converted : &encoded);
+		test(&binary);
+		test(&integer);
+		dbclose(dbproc);
+	}
+	dbproc = saved;
+}
 
 TEST_MAIN()
 {
@@ -219,17 +293,21 @@ TEST_MAIN()
 	DBSETLPWD(login, PASSWORD);
 	DBSETLUSER(login, USER);
 	DBSETLAPP(login, "bcp_bind.c unit test");
+	/* encoding of the strings in the tests, do not depend on configuration */
+	DBSETLCHARSET(login, "ISO-8859-1");
+	DBSETLCHARCONV(login, TRUE);
 	BCP_SETL(login, TRUE);
 
 	dbproc = dbopen(login, SERVER);
 	if (strlen(DATABASE))
 		dbuse(dbproc, DATABASE);
-	dbloginfree(login);
 
 	exec_sql("if exists (select 1 from sysobjects where type = 'U' and name = 'bcp_bind_int') drop table bcp_bind_int");
 	exec_sql("if exists (select 1 from sysobjects where type = 'U' and name = 'bcp_bind_str') drop table bcp_bind_str");
+	exec_sql("if exists (select 1 from sysobjects where type = 'U' and name = 'bcp_bind_nstr') drop table bcp_bind_nstr");
 	exec_sql("create table bcp_bind_int (x int null)");
 	exec_sql("create table bcp_bind_str (x varchar(20) null)");
+	exec_sql("create table bcp_bind_nstr (x nvarchar(20) null)");
 	exec_sql("if exists (select 1 from sysobjects where type = 'U' and name = 'bcp_bind_dt') drop table bcp_bind_dt");
 	exec_sql("if exists (select 1 from sysobjects where type = 'U' and name = 'bcp_bind_num') drop table bcp_bind_num");
 	exec_sql("create table bcp_bind_dt (x datetime null)");
@@ -248,8 +326,22 @@ TEST_MAIN()
 	for (i = 0; i < TDS_VECTOR_SIZE(tests); ++i)
 		test(&tests[i]);
 
+	if (dbtds(dbproc) >= DBTDS_5_0)
+		for (i = 0; i < TDS_VECTOR_SIZE(non_ascii_tests); ++i)
+			test(&non_ascii_tests[i]);
+
+	/* only Microsoft stores NVARCHAR as UTF-16 */
+	if (dbtds(dbproc) >= DBTDS_7_0)
+		test_conv_option(login);
+	dbloginfree(login);
+
+	test_file("bcp_bind_str", SYBINT4, &int_value, sizeof(int_value), "123456");
+	test_file("bcp_bind_nstr", SYBINT4, &int_value, sizeof(int_value), "123456");
+	test_file("bcp_bind_nstr", SYBFLT8, &flt_value, sizeof(flt_value), "1234");
+
 	exec_sql("drop table bcp_bind_int");
 	exec_sql("drop table bcp_bind_str");
+	exec_sql("drop table bcp_bind_nstr");
 	exec_sql("drop table bcp_bind_dt");
 	exec_sql("drop table bcp_bind_num");
 

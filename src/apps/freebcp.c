@@ -520,6 +520,14 @@ login_to_database(BCPPARAMDATA *pdata, DBPROCESS **pdbproc)
 	if (pdata->charset)
 		DBSETLCHARSET(login, pdata->charset);
 
+	/*
+	 * Convert data to server character set only for character files.
+	 * Data in native files are not converted reading the file so they must
+	 * not be converted writing it.
+	 */
+	if (pdata->cflag)
+		DBSETLCHARCONV(login, TRUE);
+
 	if (pdata->Aflag && pdata->packetsize > 0) {
 		DBSETLPACKET(login, pdata->packetsize);
 	}
