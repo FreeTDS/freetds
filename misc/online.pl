@@ -182,6 +182,8 @@ foreach $i (@files) {
 	s,^2:(.*)$,<span class="error">\1</span>,mg;
 	s,^3:(.*)$,<span class="info">\1</span>,mg;
 	s,^1:,,mg;
+	# merge consecutive lines with the same class into a single span
+	1 while s,(<span class="(\w+)">[^<]*)</span>\n<span class="\2">,$1\n,g;
 	print HTML "<pre>$_</pre>";
 	$_ = '';
 
