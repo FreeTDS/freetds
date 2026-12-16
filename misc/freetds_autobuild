@@ -145,7 +145,6 @@ if test "$(uname -m)" = "x86_64"; then
 else
 	cp $ROOT/DBD-ODBC-1.52.tar.gz .
 fi
-cp $ROOT/php5.2-latest.tar.bz2 .
 
 # -U_FORTIFY_SOURCE is to avoid a bug in Valgrind detecting memmove as memcpy
 LDFLAGS='-lgcov' CFLAGS='-O2 -pipe -g -U_FORTIFY_SOURCE -fprofile-arcs -ftest-coverage -Wunused-parameter' \
@@ -221,8 +220,6 @@ if test $RES != 0; then
 	echo "Perl test failed"
 	del_coverage
 fi
-
-./misc/test-other.sh --php-only >> logs/log.txt || true
 
 # upload our test results
 cd logs

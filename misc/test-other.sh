@@ -1,7 +1,7 @@
 #!/bin/sh
 
 # Additional make check test
-# check other tools (like Perl and PHP)
+# check other tools (like Perl)
 # odbc MUST be configured to point to source driver
 
 # stop on errors
@@ -9,7 +9,6 @@ set -e
 
 verbose=no
 do_perl=no
-do_php=yes
 
 # check for perl existence
 if perl -e 'exit 0' > /dev/null 2>&1; then
@@ -23,24 +22,15 @@ do
 		verbose=yes ;;
 	--no-perl)
 		do_perl=no ;;
-	--no-php)
-		do_php=no ;;
 	--perl-only)
 		do_perl=yes
-		do_php=no
-		;;
-	--php-only)
-		do_perl=no
-		do_php=yes
 		;;
 	--help)
 		echo "Usage: $0 [OPTION]..."
 		echo '  --help          this help'
 		echo '  --verbose       verbose output'
 		echo '  --no-perl       do not execute Perl test'
-		echo '  --no-php        do not execute PHP test'
 		echo '  --perl-only     only Perl test'
-		echo '  --php-only      only PHP test'
 		exit 0
 		;;
 	*)
@@ -186,46 +176,6 @@ EOF
 			exit $RES
 		fi
 	done
-fi
-
-# PHP
-cd "$ORIGDIR"
-FILE='php5.2-latest.tar.bz2'
-if test $do_php = yes -a -f "$FILE"; then
-	# need to recompile ??
-	if test ! -x phpinst/bin/php -o "$FILE" -nt phpinst/bin/php; then
-		rm -rf php5.2-201* phpinst lib
-		bunzip2 -c "$FILE" | tar xvf -
-		DIR=`echo php5.2-201*`
-		MAINDIR=$PWD
-		mkdir lib
-		cp src/dblib/.libs/lib*.s[ol]* lib
-		cp src/tds/.libs/libtds.a lib
-#		cp src/tds/.libs/lib*.s[ol]* lib
-		cd $DIR
-		CFLAGS='-O0 -pipe' ./configure --prefix=$MAINDIR/phpinst --disable-all --with-mssql=$MAINDIR  --with-unixODBC=/usr
-		make -j4
-		make install
-		cd ..
-	fi
-
-	cd phptests
-	echo "<?php \$server = \"$tSRV\"; \$user = \"$tUID\"; \$pass = \"$tPWD\"; ?>" > pwd.inc
-
-	ERR=""
-	for f in *.php; do
-		echo Testing PHP script $f
-		log "START PHP test $f"
-		RES=0
-		../phpinst/bin/php -q $f 2>&1 || { RES=$?; ERR="$ERR $f"; }
-		log "RESULT $RES"
-		log "FILE $PWD/$f"
-		log "END PHP test $f"
-	done
-	if test "$ERR" != ""; then
-		echo "Some script failed:$ERR"
-		exit 1
-	fi
 fi
 
 echo "all tests ok!!!" >> "$LOG"
