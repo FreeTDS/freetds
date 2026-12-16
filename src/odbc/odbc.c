@@ -2312,6 +2312,18 @@ SQLColAttributes(SQLHSTMT hstmt, SQLUSMALLINT icol, SQLUSMALLINT fDescType,
 	return odbc_SQLColAttribute(hstmt, icol, fDescType, rgbDesc, cbDescMax, pcbDesc, pfDesc _wide0);
 }
 
+#ifdef ENABLE_ODBC_WIDE
+SQLRETURN ODBC_PUBLIC ODBC_API
+SQLColAttributesW(SQLHSTMT hstmt, SQLUSMALLINT icol, SQLUSMALLINT fDescType,
+		  SQLPOINTER rgbDesc, SQLSMALLINT cbDescMax, SQLSMALLINT FAR * pcbDesc, SQLLEN FAR * pfDesc)
+{
+	tdsdump_log(TDS_DBG_FUNC, "SQLColAttributesW(%p, %d, %d, %p, %d, %p, %p)\n",
+			hstmt, icol, fDescType, rgbDesc, cbDescMax, pcbDesc, pfDesc);
+
+	return odbc_SQLColAttribute(hstmt, icol, fDescType, rgbDesc, cbDescMax, pcbDesc, pfDesc, 1);
+}
+#endif
+
 #if (ODBCVER >= 0x0300)
 SQLRETURN ODBC_PUBLIC ODBC_API
 SQLColAttribute(SQLHSTMT hstmt, SQLUSMALLINT icol, SQLUSMALLINT fDescType,
