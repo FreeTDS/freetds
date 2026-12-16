@@ -88,7 +88,7 @@ tds_poll(struct pollfd fds[], size_t nfds, int timeout)
 	}
 	/* Windows 2008 have WSAPoll which is semantically equal to poll */
 	if (poll_p != NULL)
-		return poll_p(fds, nfds, timeout);
+		return poll_p(fds, (ULONG) nfds, timeout);
 #endif
 
 	if (fds == NULL) {
