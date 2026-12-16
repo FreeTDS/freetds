@@ -165,6 +165,17 @@ check_attr_ird(ATTR_PARAMS)
 	ret = SQLColAttribute(odbc_stmt, 1, attr->value, NULL, SQL_IS_INTEGER, NULL, &i);
 	if (!SQL_SUCCEEDED(ret))
 		odbc_fatal(parser, ": failure not expected\n");
+	/* ODBC 2 applications (like PHP) get SQL_COLUMN_* attributes using SQLColAttributes */
+	if (strncmp(attr->name, "SQL_COLUMN_", 11) == 0) {
+		SQLLEN i2 = 0xdeadbeef;
+
+		ret = SQLColAttributes(odbc_stmt, 1, attr->value, NULL, 0, NULL, &i2);
+		if (!SQL_SUCCEEDED(ret))
+			odbc_fatal(parser, ": SQLColAttributes failure not expected\n");
+		if (i2 != i)
+			odbc_fatal(parser, ": attr %s SQLColAttributes %ld != SQLColAttribute %ld\n",
+				   attr->name, (long) i2, (long) i);
+	}
 	/* SQL_DESC_LENGTH is the same of SQLDescribeCol len */
 	if (attr->value == SQL_DESC_LENGTH) {
 		SQLSMALLINT scale, si;
