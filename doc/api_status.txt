@@ -308,7 +308,7 @@ dblib	core     	dbcolutype			(same)		OK
 dblib	core     	dbconvert			(same)		OK
 dblib	core     	dbcount				DBCOUNT		OK
 dblib	core     	dbcurcmd			DBCURCMD	stub
-dblib	core     	dbcurrow			DBCURROW	stub
+dblib	core     	dbcurrow			DBCURROW	OK
 dblib	core     	dbdata				(same)		OK
 dblib	core     	dbdataready			n/a		
 dblib	core     	dbdatecrack			(same)		OK

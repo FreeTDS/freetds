@@ -1757,6 +1757,9 @@ dbresults(DBPROCESS * dbproc)
 {
 	RETCODE erc = _dbresults(dbproc);
 
+	/* a new result set has no current row */
+	if (erc == SUCCEED)
+		dbproc->row_buf.current_row = 0;
 	tdsdump_log(TDS_DBG_FUNC, "dbresults returning %d (%s)\n", erc, prdbretcode(erc));
 	return erc;
 }
@@ -2001,6 +2004,7 @@ dbgetrow(DBPROCESS * dbproc, DBINT row)
 		return NO_MORE_ROWS;
 
 	dbproc->row_buf.current = idx;
+	dbproc->row_buf.current_row = row;
 	buffer_transfer_bound_data(&dbproc->row_buf, TDS_ROW_RESULT, 0, dbproc, idx);
 	result = REG_ROW;
 
@@ -2231,8 +2235,9 @@ again:
 		 * Transfer the data from the row buffer to the bound variables.  
 		 */
 		buffer_transfer_bound_data(&dbproc->row_buf, res_type, computeid, dbproc, idx);
+		dbproc->row_buf.current_row = buffer_idx2row(&dbproc->row_buf, idx);
 	}
-	
+
 	if (res_type == TDS_COMPUTE_RESULT) {
 		tdsdump_log(TDS_DBG_FUNC, "leaving dbnextrow() returning compute_id %d\n", result);
 	} else {
@@ -4911,6 +4916,7 @@ dbsqlok(DBPROCESS * dbproc)
 	CHECK_CONN(FAIL);
 
 	tds = dbproc->tds_socket;
+	dbproc->row_buf.current_row = 0;
 
 	/*
 	 * dbsqlok has been called after dbmoretext()
@@ -6261,20 +6267,19 @@ dbisopt(DBPROCESS * dbproc, int option, const char param[])
 /** \internal
  * \ingroup dblib_internal
  * \brief Get number of the row currently being read.
- * 
+ *
+ * The current row is the last row returned by dbnextrow() or selected with dbgetrow().
+ * Clearing rows with dbclrbuf() does not change it.
  * \param dbproc contains all information needed by db-lib to manage communications with the server.
- * \return ostensibly the row number, or 0 if no rows have been read yet.  
- * \retval 0 Always.  
- * \sa DBCURROW(), dbclrbuf(), DBFIRSTROW(), dbgetrow(), DBLASTROW(), dbnextrow(), dbsetopt(),.  
- * \todo Unimplemented.
+ * \return the row number, or 0 if no rows have been read yet in the current result set.
+ * \sa DBCURROW(), dbclrbuf(), DBFIRSTROW(), dbgetrow(), DBLASTROW(), dbnextrow(), dbsetopt().
  */
 DBINT
-dbcurrow(DBPROCESS * dbproc)
+dbcurrow(DBPROCESS *dbproc)
 {
 	tdsdump_log(TDS_DBG_FUNC, "dbcurrow(%p)\n", dbproc);
 	CHECK_PARAMETER(dbproc, SYBENULL, 0);
-	tdsdump_log(TDS_DBG_FUNC, "UNIMPLEMENTED dbcurrow()\n");
-	return 0;
+	return dbproc->row_buf.current_row;
 }
 
 

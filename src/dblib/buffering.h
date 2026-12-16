@@ -475,8 +475,9 @@ buffer_alloc(DBPROCESS *dbproc)
 	assert(buf->rows);
 	
 	buffer_reset(buf);
-	
+
 	buf->received = 0;
+	buf->current_row = 0;
 }
 
 /**

@@ -1,9 +1,9 @@
 /*
- * Purpose: Test DBFIRSTROW and DBLASTROW, also with an empty row buffer.
+ * Purpose: Test DBCURROW, DBFIRSTROW and DBLASTROW, also with an empty row buffer.
  * Clearing the buffer after each row with dbclrbuf(dbproc, DBLASTROW(dbproc))
  * is the way PHP mssql extension fetched rows.
  * Expected values were checked with Sybase DB-Library.
- * Functions: dbclrbuf dbclropt dbfirstrow dblastrow dbsetopt
+ * Functions: dbclrbuf dbclropt dbcurrow dbfirstrow dblastrow dbsetopt
  */
 
 #include "common.h"
@@ -12,20 +12,21 @@
 static bool failed = false;
 
 static void
-check_rows(DBPROCESS *dbproc, int line, DBINT first, DBINT last)
+check_rows(DBPROCESS *dbproc, int line, DBINT curr, DBINT first, DBINT last)
 {
+	DBINT got_curr = DBCURROW(dbproc);
 	DBINT got_first = DBFIRSTROW(dbproc);
 	DBINT got_last = DBLASTROW(dbproc);
 
-	if (got_first == first && got_last == last)
+	if (got_curr == curr && got_first == first && got_last == last)
 		return;
 
-	fprintf(stderr, "Line %d: got first %d last %d, expected first %d last %d\n",
-		line, (int) got_first, (int) got_last, (int) first, (int) last);
+	fprintf(stderr, "Line %d: got current %d first %d last %d, expected current %d first %d last %d\n",
+		line, (int) got_curr, (int) got_first, (int) got_last, (int) curr, (int) first, (int) last);
 	failed = true;
 }
 
-#define check_rows(first, last) check_rows(dbproc, __LINE__, first, last)
+#define check_rows(curr, first, last) check_rows(dbproc, __LINE__, curr, first, last)
 
 static void
 no_rows_query(DBPROCESS *dbproc, const char *sql)
@@ -36,9 +37,9 @@ no_rows_query(DBPROCESS *dbproc, const char *sql)
 	dbsqlexec(dbproc);
 	while ((erc = dbresults(dbproc)) != NO_MORE_RESULTS) {
 		assert(erc == SUCCEED);
-		check_rows(0, 0);
+		check_rows(0, 0, 0);
 		assert(dbnextrow(dbproc) == NO_MORE_ROWS);
-		check_rows(0, 0);
+		check_rows(0, 0, 0);
 	}
 }
 
@@ -60,24 +61,26 @@ fetch_rows(DBPROCESS *dbproc, bool buffered)
 		int n_row = 0;
 		STATUS row_code;
 
+		/* a new result set has no current row */
 		assert(dbresults(dbproc) == SUCCEED);
-		check_rows(0, 0);
+		check_rows(0, 0, 0);
 
 		while ((row_code = dbnextrow(dbproc)) != NO_MORE_ROWS) {
 			assert(row_code == REG_ROW);
 			++n_row;
 			/* clearing the buffer keeps the last row, so the previous one is still there */
-			check_rows(buffered && n_row > 1 ? n_row - 1 : n_row, n_row);
+			check_rows(n_row, buffered && n_row > 1 ? n_row - 1 : n_row, n_row);
 			dbclrbuf(dbproc, DBLASTROW(dbproc));
-			check_rows(n_row, n_row);
+			check_rows(n_row, n_row, n_row);
 		}
 		if (n_row != expected_rows[n_result]) {
 			fprintf(stderr, "Result %d: got %d rows, expected %d\n", n_result + 1, n_row, expected_rows[n_result]);
 			failed = true;
 		}
-		check_rows(n_row, n_row);
+		check_rows(n_row, n_row, n_row);
 	}
 	assert(dbresults(dbproc) == NO_MORE_RESULTS);
+	check_rows(3, 3, 3);
 }
 
 TEST_MAIN()
@@ -115,11 +118,11 @@ TEST_MAIN()
 		dbuse(dbproc, DATABASE);
 
 	/* no rows read yet */
-	check_rows(0, 0);
+	check_rows(0, 0, 0);
 
 	printf("buffering 2 rows\n");
 	dbsetopt(dbproc, DBBUFFER, "2", 0);
-	check_rows(0, 0);
+	check_rows(0, 0, 0);
 
 	no_rows_query(dbproc, "create table #lastrow (n int) "
 		      "insert into #lastrow values(1) insert into #lastrow values(2) insert into #lastrow values(3) "

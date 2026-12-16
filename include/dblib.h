@@ -56,7 +56,8 @@ typedef struct
 	int tail;	  	/* oldest item in queue	*/
 	int current;		/* dbnextrow() reads this row */
 	int capacity;		/* how many elements the queue can hold  */
-	struct dblib_buffer_row *rows;		/* pointer to the row storage */
+	struct dblib_buffer_row *rows;	/* pointer to the row storage */
+	DBINT current_row;	/* number of the row last read, returned by DBCURROW */
 } DBPROC_ROWBUF;
 
 typedef struct
