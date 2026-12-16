@@ -2122,7 +2122,27 @@ dbsetrow(DBPROCESS * dbproc, DBINT row)
 	dbproc->row_buf.current = idx;
 		
 	/* FIXME: should determine REG_ROW or compute_id; */
-	return REG_ROW;	
+	return REG_ROW;
+}
+
+/** \internal
+ * \ingroup dblib_internal
+ * \brief Check if there is another row to read, without reading it.
+ *
+ * Tokens before the row, like messages, are processed.
+ * \param tds connection to check.
+ * \return true if next token is a row.
+ */
+static bool
+dbnextrow_has_row(TDSSOCKET *tds)
+{
+	TDS_INT res_type;
+	const int mask = TDS_STOPAT_ROWFMT | TDS_STOPAT_COMPUTEFMT | TDS_STOPAT_PARAMFMT | TDS_STOPAT_DONE
+		| TDS_STOPAT_ROW | TDS_STOPAT_COMPUTE | TDS_STOPAT_PROC;
+
+	if (tds_process_tokens(tds, &res_type, NULL, mask) != TDS_SUCCESS)
+		return false;
+	return res_type == TDS_ROW_RESULT || res_type == TDS_COMPUTE_RESULT;
 }
 
 /**
@@ -2176,9 +2196,9 @@ dbnextrow(DBPROCESS * dbproc)
 		 */
 		result = dbproc->row_type = REG_ROW;
 		res_type = TDS_ROW_RESULT;
-		
-	} else if (buffer_is_full(&dbproc->row_buf)) {
-		
+
+	} else if (buffer_is_full(&dbproc->row_buf) && dbnextrow_has_row(tds)) {
+
 		result = BUF_FULL;
 		res_type = TDS_ROWFMT_RESULT;
 	

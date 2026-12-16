@@ -2,8 +2,9 @@
  * Purpose: Test DBCURROW, DBFIRSTROW and DBLASTROW, also with an empty row buffer.
  * Clearing the buffer after each row with dbclrbuf(dbproc, DBLASTROW(dbproc))
  * is the way PHP mssql extension fetched rows.
+ * Check also that BUF_FULL is returned only if there are more rows.
  * Expected values were checked with Sybase DB-Library.
- * Functions: dbclrbuf dbclropt dbcurrow dbfirstrow dblastrow dbsetopt
+ * Functions: dbclrbuf dbclropt dbcurrow dbfirstrow dbgetrow dblastrow dbsetopt
  */
 
 #include "common.h"
@@ -83,6 +84,48 @@ fetch_rows(DBPROCESS *dbproc, bool buffered)
 	check_rows(3, 3, 3);
 }
 
+/*
+ * Fetch 5 rows with a buffer of 2 rows, clearing a row only when full.
+ */
+static void
+fetch_full_buffer(DBPROCESS *dbproc)
+{
+	int n_row = 0, n_full = 0;
+	STATUS row_code;
+
+	dbcmd(dbproc, "select n from #lastrow order by n");
+	dbsqlexec(dbproc);
+	assert(dbresults(dbproc) == SUCCEED);
+
+	while ((row_code = dbnextrow(dbproc)) != NO_MORE_ROWS) {
+		if (row_code == BUF_FULL) {
+			++n_full;
+			check_rows(n_row, n_row - 1, n_row);
+			/* select buffered rows */
+			assert(dbgetrow(dbproc, n_row - 1) == REG_ROW);
+			check_rows(n_row - 1, n_row - 1, n_row);
+			assert(dbgetrow(dbproc, n_row + 1) == NO_MORE_ROWS);
+			check_rows(n_row - 1, n_row - 1, n_row);
+			assert(dbgetrow(dbproc, n_row) == REG_ROW);
+			check_rows(n_row, n_row - 1, n_row);
+			/* clearing does not change the current row */
+			dbclrbuf(dbproc, 1);
+			check_rows(n_row, n_row, n_row);
+			continue;
+		}
+		assert(row_code == REG_ROW);
+		++n_row;
+		check_rows(n_row, n_row > 1 ? n_row - 1 : n_row, n_row);
+	}
+	/* no BUF_FULL after last row, buffer is still full */
+	if (n_row != 5 || n_full != 3) {
+		fprintf(stderr, "Got %d rows and %d BUF_FULL, expected 5 rows and 3 BUF_FULL\n", n_row, n_full);
+		failed = true;
+	}
+	check_rows(5, 4, 5);
+	assert(dbresults(dbproc) == NO_MORE_RESULTS);
+}
+
 TEST_MAIN()
 {
 	LOGINREC *login;
@@ -128,6 +171,7 @@ TEST_MAIN()
 		      "insert into #lastrow values(1) insert into #lastrow values(2) insert into #lastrow values(3) "
 		      "insert into #lastrow values(4) insert into #lastrow values(5)");
 	fetch_rows(dbproc, true);
+	fetch_full_buffer(dbproc);
 
 	printf("no buffering\n");
 	dbclropt(dbproc, DBBUFFER, "0");
