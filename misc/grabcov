@@ -14,9 +14,7 @@ set -e
 
 unset out res dir arg
 
-cd "`dirname $0`/.."
-dir="`pwd -P`"
-cd - > /dev/null
+dir=$(cd -- "$(dirname -- "$0")/.." && pwd -P)
 
 # parse arguments
 out=
