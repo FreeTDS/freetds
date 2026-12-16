@@ -1,6 +1,6 @@
 /*
  * Purpose: Test check dbcolinfo/dbtableinfo information
- * Functions: dbresults dbsqlexec dbtablecolinfo
+ * Functions: dbcolsource dbresults dbsqlexec dbtablecolinfo
  */
 
 #include "common.h"
@@ -73,6 +73,11 @@ TEST_MAIN()
 		printf("Was expecting a result set.");
 		exit(1);
 	}
+
+	/* dbcolsource returns the table column name, not the alias */
+	check_is(dbcolsource(dbproc, 1), "is_an_int");
+	check_is(dbcolsource(dbproc, 2), "is_a_string");
+	check_is(dbcolsource(dbproc, 3), "is_a_money");
 
 	for (n_col = 1; n_col <= 3; ++n_col) {
 		col2.SizeOfStruct = sizeof(col2);
