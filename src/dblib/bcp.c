@@ -1546,7 +1546,7 @@ row_failed:
  * 
  * \remarks Call bcp_bind() first to describe the variables to be used.  
  *	Use bcp_batch() to commit sets of rows. 
- *	After sending the last row call bcp_done().
+ *	Call bcp_done() to save the last batch or dbcancel() to discard it.
  * \return SUCCEED or FAIL.
  * \sa 	bcp_batch(), bcp_bind(), bcp_colfmt(), bcp_collen(), bcp_colptr(), bcp_columns(), 
  * 	bcp_control(), bcp_done(), bcp_exec(), bcp_init(), bcp_moretext(), bcp_options()
@@ -2229,8 +2229,7 @@ bcp_batch(DBPROCESS * dbproc)
  * \brief Conclude the transfer of data from program variables.
  * 
  * \param dbproc contains all information needed by db-lib to manage communications with the server.
- * \remarks Do not overlook this function.  According to Sybase, failure to call bcp_done() 
- * "will result in unpredictable errors".
+ * \remarks To discard the current batch instead of saving it, call dbcancel().
  * \return As with bcp_batch(), the count of rows saved, or -1 on error.
  * \sa 	bcp_batch(), bcp_bind(), bcp_moretext(), bcp_sendrow()
  */

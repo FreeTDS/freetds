@@ -1,7 +1,7 @@
 /*
  * Purpose: Test bcp_bind argument checks, results were compared with Sybase library (DBVERSION_100)
  * and MS ODBC bcp functions
- * Functions: bcp_bind bcp_colfmt bcp_columns bcp_done bcp_exec bcp_init bcp_sendrow
+ * Functions: bcp_batch bcp_bind bcp_colfmt bcp_columns bcp_done bcp_exec bcp_init bcp_sendrow dbcancel
  */
 
 #include "common.h"
@@ -120,6 +120,34 @@ test(const test_case *t)
 		fprintf(stderr, "line %d: wrong result '%s' expected '%s'\n", t->line, read_back(t->table), t->result);
 		exit(1);
 	}
+}
+
+static void
+test_cancel(void)
+{
+	const char *table = "bcp_bind_int";
+	DBINT value = 1;
+	int i;
+
+	/* Before the first row there is no bulk request to cancel on the wire. */
+	assert(bcp_init(dbproc, table, NULL, NULL, DB_IN) == SUCCEED);
+	assert(dbcancel(dbproc) == SUCCEED);
+	assert(bcp_bind(dbproc, (BYTE *) &value, 0, -1, NULL, 0, SYBINT4, 1) == SUCCEED);
+	assert(bcp_sendrow(dbproc) == SUCCEED);
+	assert(dbcancel(dbproc) == SUCCEED);
+	assert(strcmp(read_back(table), "none") == 0);
+
+	assert(bcp_init(dbproc, table, NULL, NULL, DB_IN) == SUCCEED);
+	assert(bcp_bind(dbproc, (BYTE *) &value, 0, -1, NULL, 0, SYBINT4, 1) == SUCCEED);
+	assert(bcp_sendrow(dbproc) == SUCCEED);
+	assert(bcp_batch(dbproc) == 1);
+
+	/* Send more than a packet so discarding the local buffer is not enough. */
+	value = 2;
+	for (i = 0; i < 8192; ++i)
+		assert(bcp_sendrow(dbproc) == SUCCEED);
+	assert(dbcancel(dbproc) == SUCCEED);
+	assert(strcmp(read_back(table), "1") == 0);
 }
 
 /* load a single value from a native file, data must be converted to the encoding of the column */
@@ -312,6 +340,8 @@ TEST_MAIN()
 	exec_sql("if exists (select 1 from sysobjects where type = 'U' and name = 'bcp_bind_num') drop table bcp_bind_num");
 	exec_sql("create table bcp_bind_dt (x datetime null)");
 	exec_sql("create table bcp_bind_num (x numeric(10,2) null)");
+
+	test_cancel();
 
 	/* values with zero bytes inside, to check terminators are ignored */
 	ti.precision = 10;

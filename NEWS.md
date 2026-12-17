@@ -13,6 +13,8 @@ User visible (not in a particular order):
     character type.
   - Fix passing not NULL GUID and DATE (`SYBMSDATE`) parameters to
     `dbrpcparam`, they were refused with error 20114 (`SYBERPUL`).
+  - Fix `dbcancel` so it discards the current batch of a bulk copy from
+    program variables without closing the connection.
 
 
 Summary of Changes in release 1.6
