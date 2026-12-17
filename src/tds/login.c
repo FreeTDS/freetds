@@ -726,6 +726,9 @@ reroute:
 	    && !tds_dstr_isempty(&login->routing_address) && login->routing_port) {
 		TDSRET ret;
 		char *server_name = NULL;
+		const char *routing_address = tds_dstr_cstr(&login->routing_address);
+		const char *instance_sep = strchr(routing_address, '\\');
+		char *routing_host;
 
 		tds_close_socket(tds);
 		/* only one redirection is allowed */
@@ -733,7 +736,16 @@ reroute:
 			tdserror(tds_get_ctx(tds), tds, TDSEFCON, 0);
 			return -TDSEFCON;
 		}
-		if (asprintf(&server_name, "%s,%d", tds_dstr_cstr(&login->routing_address), login->routing_port) < 0) {
+		/*
+		 * The routing server can be "host\instance" (e.g. Microsoft Fabric).
+		 * Connect to the host part and send the full name as the LOGIN7
+		 * ServerName, which the gateway uses to pick the backend.
+		 */
+		if (instance_sep)
+			server_name = strdup(routing_address);
+		else if (asprintf(&server_name, "%s,%d", routing_address, login->routing_port) < 0)
+			server_name = NULL;
+		if (!server_name) {
 			tdserror(tds_get_ctx(tds), tds, TDSEFCON, 0);
 			return -TDSEMEM;
 		}
@@ -742,9 +754,25 @@ reroute:
 			tdserror(tds_get_ctx(tds), tds, TDSEFCON, 0);
 			return -TDSEMEM;
 		}
+		if (instance_sep) {
+			size_t host_len = instance_sep - routing_address;
+
+			routing_host = tds_new(char, host_len + 1);
+			if (routing_host) {
+				memcpy(routing_host, routing_address, host_len);
+				routing_host[host_len] = 0;
+			}
+		} else {
+			routing_host = strdup(routing_address);
+		}
+		if (!routing_host) {
+			tdserror(tds_get_ctx(tds), tds, TDSEFCON, 0);
+			return -TDSEMEM;
+		}
 		login->mars = orig_mars;
 		login->port = login->routing_port;
-		ret = tds_lookup_host_set(tds_dstr_cstr(&login->routing_address), &login->ip_addrs);
+		ret = tds_lookup_host_set(routing_host, &login->ip_addrs);
+		free(routing_host);
 		login->routing_port = 0;
 		tds_dstr_free(&login->routing_address);
 		if (TDS_FAILED(ret)) {
