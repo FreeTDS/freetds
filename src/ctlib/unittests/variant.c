@@ -21,12 +21,10 @@ TEST_MAIN()
 	CS_CHAR select[1024];
 
 	CS_CHAR col1[128];
-	const char *expected[10];
+	const char *expected[10] = { 0 };
 	unsigned num_expected = 0;
 
 	unsigned rows = 0;
-
-	memset(expected, 0, sizeof(expected));
 
 	printf("%s: Retrieve SQL_VARIANT column\n", __FILE__);
 	if (verbose) {

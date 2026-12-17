@@ -267,8 +267,8 @@ odbc_ini_written(void)
 static void
 test_conf(void)
 {
-	char srv_str[1024 * 2], tmp[1024 * 2 + 64];
-	const char *conf_db, *cat_db, *str_db;
+	char tmp[1024 * 2 + 64];
+	const char *conf_db, *cat_db;
 
 	conf_db = pick_db(dsn_db, default_db, NULL);
 	cat_db = conf_db ? pick_db(conf_db, dsn_db, NULL) : NULL;
@@ -290,6 +290,9 @@ test_conf(void)
 	/* without DSN Driver Manager needs the driver path */
 #if !defined(_WIN32) || defined(TDS_NO_DM)
 	if (common_pwd.driver[0]) {
+		char srv_str[1024 * 2];
+		const char *str_db;
+
 		sprintf(srv_str, "DRIVER=%s;SERVERNAME=%s;", common_pwd.driver, common_pwd.server);
 
 		/* freetds.conf database is used, catalog overrides it */
