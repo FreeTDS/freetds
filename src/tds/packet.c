@@ -330,7 +330,7 @@ tds_append_cancel(TDSSOCKET *tds)
 
 
 static void
-tds_connection_network(TDSCONNECTION *conn, TDSSOCKET *tds, int send)
+tds_connection_network(TDSCONNECTION *conn, TDSSOCKET *tds, bool send)
 {
 	assert(!conn->in_net_tds);
 	conn->in_net_tds = tds;
@@ -471,7 +471,7 @@ tds_connection_put_packet(TDSSOCKET *tds, TDSPACKET *packet)
 
 		/* network ok ? process network */
 		if (!conn->in_net_tds) {
-			tds_connection_network(conn, tds, packet ? 0 : 1);
+			tds_connection_network(conn, tds, packet == NULL);
 			if (tds->sending_packet)
 				continue;
 			/* here we are sure we sent the packet */
@@ -574,7 +574,7 @@ tds_read_packet(TDSSOCKET * tds)
 #endif
 		/* network ok ? process network */
 		if (!conn->in_net_tds) {
-			tds_connection_network(conn, tds, 0);
+			tds_connection_network(conn, tds, false);
 			continue;
 		}
 
