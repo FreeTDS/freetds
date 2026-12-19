@@ -77,7 +77,7 @@ tds_get_packet(TDSCONNECTION *conn, unsigned len)
 			break;
 		}
 
-		/* discard packet if too small */
+		/* discard packet if too small (prepend to to_free list) */
 		packet->next = to_free;
 		to_free = packet;
 	}
