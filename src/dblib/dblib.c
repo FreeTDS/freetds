@@ -1477,14 +1477,15 @@ dbcmd(DBPROCESS * dbproc, const char cmdstring[])
 RETCODE
 dbsqlexec(DBPROCESS * dbproc)
 {
-	RETCODE rc = FAIL;
+	RETCODE rc;
 
 	tdsdump_log(TDS_DBG_FUNC, "dbsqlexec(%p)\n", dbproc);
 	CHECK_CONN(FAIL);
 
-	if (SUCCEED == (rc = dbsqlsend(dbproc))) {
+	rc = dbsqlsend(dbproc);
+	if (rc == SUCCEED)
 		rc = dbsqlok(dbproc);
-	}
+
 	return rc;
 }
 
