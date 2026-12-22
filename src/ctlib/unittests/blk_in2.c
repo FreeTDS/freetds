@@ -76,6 +76,9 @@ TEST_MAIN()
 
 	/* TODO test correct insert */
 
+	sprintf(command, "drop table %s", table_name);
+	check_call(run_command, (cmd, command));
+
 	printf("done\n");
 
 	check_call(try_ctlogout, (ctx, conn, cmd, verbose));

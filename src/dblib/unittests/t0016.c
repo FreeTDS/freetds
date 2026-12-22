@@ -309,13 +309,28 @@ test_file(const char *fn)
 	while (dbresults(dbproc) != NO_MORE_RESULTS)
 		continue;
 
-	dberrhandle(t0016_syb_err_handler);
-	dbmsghandle(syb_msg_handler);
-
 	if (got_error) {
+		/* skip selects */
+		sql_cmd(dbproc);
+		sql_cmd(dbproc);
+		dbfreebuf(dbproc);
+
+		/* cleanup */
+		printf("Dropping table '%s'\n", table_name);
+		sql_cmd(dbproc);
+		dbsqlexec(dbproc);
+		while (dbresults(dbproc) != NO_MORE_RESULTS)
+			continue;
+
+		dberrhandle(t0016_syb_err_handler);
+		dbmsghandle(syb_msg_handler);
+
 		printf("Skipping %s due to table creation failure.\n", fn);
 		return;
 	}
+
+	dberrhandle(t0016_syb_err_handler);
+	dbmsghandle(syb_msg_handler);
 
 	ret = sql_cmd(dbproc);
 	printf("return from dbcmd = %d\n", ret);

@@ -154,9 +154,12 @@ test(int bind_type, const char *bind_name, int override_prec, int override_scale
 			fprintf(stderr, "unexpected return code %d from dbresults\n", ret);
 			exit(1);
 		}
-	} /* while dbresults */
+	}			/* while dbresults */
 
 	sql_cmd(dbproc);
+	dbsqlexec(dbproc);
+	while (dbresults(dbproc) != NO_MORE_RESULTS)
+		continue;
 
 	free(num2);
 	free(num);
