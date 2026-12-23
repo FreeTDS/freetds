@@ -23,6 +23,7 @@ EXTRA_DIST = \
 	strtok_r.c \
 	strsep.c \
 	vasprintf.c \
+	snprintf.c \
 	socketpair.c \
 	daemon.c \
 	setenv.c \
