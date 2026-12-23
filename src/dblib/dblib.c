@@ -3737,6 +3737,11 @@ dbprrow(DBPROCESS * dbproc)
 			for (selcol = col = 1; col <= num_cols; col++) {
 				tdsdump_log(TDS_DBG_FUNC, "dbprrow calling dbaltcolid(%d,%d)\n", computeid, col);
 				colid = dbaltcolid(dbproc, computeid, col);
+				/* the column number comes from the server, col_printlens has one entry per regular column */
+				if (colid < 1 || !tds->res_info || colid > tds->res_info->num_cols) {
+					free(col_printlens);
+					return FAIL;
+				}
 				/*
 				 * The pad character is pointed to by dbopts[DBPRPAD].param.  If that pointer 
 				 * is NULL -- meaning padding is turned off -- dbstring_getchar returns -1. 
