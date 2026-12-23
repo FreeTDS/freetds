@@ -1647,8 +1647,7 @@ tds_convert_real(const TDS_REAL* src, int desttype, CONV_RESULT * cr)
 {
 	TDS_REAL the_value;
 
-	/* FIXME how big should be this buffer ?? */
-	char tmp_str[128];
+	char tmp_str[320];	/* DBL_MAX has 309 digits, plus sign, point and scale */
 	TDS_INT mymoney4;
 
 	the_value = *src;
@@ -1656,7 +1655,7 @@ tds_convert_real(const TDS_REAL* src, int desttype, CONV_RESULT * cr)
 	switch (desttype) {
 	case TDS_CONVERT_CHAR:
 	case CASE_ALL_CHAR:
-		sprintf(tmp_str, "%.9g", the_value);
+		snprintf(tmp_str, sizeof(tmp_str), "%.9g", the_value);
 		return string_to_result(desttype, tmp_str, cr);
 		break;
 	case SYBSINT1:
@@ -1739,7 +1738,7 @@ tds_convert_real(const TDS_REAL* src, int desttype, CONV_RESULT * cr)
 		break;
 	case SYBNUMERIC:
 	case SYBDECIMAL:
-		sprintf(tmp_str, "%.*f", cr->n.scale, the_value);
+		snprintf(tmp_str, sizeof(tmp_str), "%.*f", cr->n.scale, the_value);
 		return stringz_to_numeric(tmp_str, cr);
 		break;
 		/* not allowed */
@@ -1760,16 +1759,16 @@ tds_convert_real(const TDS_REAL* src, int desttype, CONV_RESULT * cr)
  * API-independent alternative to tds_client_msg().  Postponed until then.  
  */
 static TDS_INT
-tds_convert_flt8(const TDS_FLOAT* src, int desttype, CONV_RESULT * cr)
+tds_convert_flt8(const TDS_FLOAT *src, int desttype, CONV_RESULT *cr)
 {
 	TDS_FLOAT the_value;
-	char tmp_str[25];
+	char tmp_str[320];	/* DBL_MAX has 309 digits, plus sign, point and scale */
 
 	memcpy(&the_value, src, 8);
 	switch (desttype) {
 	case TDS_CONVERT_CHAR:
 	case CASE_ALL_CHAR:
-		sprintf(tmp_str, "%.17g", the_value);
+		snprintf(tmp_str, sizeof(tmp_str), "%.17g", the_value);
 		return string_to_result(desttype, tmp_str, cr);
 		break;
 	case SYBSINT1:
@@ -1849,7 +1848,7 @@ tds_convert_flt8(const TDS_FLOAT* src, int desttype, CONV_RESULT * cr)
 		break;
 	case SYBNUMERIC:
 	case SYBDECIMAL:
-		sprintf(tmp_str, "%.*f", cr->n.scale, the_value);
+		snprintf(tmp_str, sizeof(tmp_str), "%.*f", cr->n.scale, the_value);
 		return stringz_to_numeric(tmp_str, cr);
 		break;
 		/* not allowed */
