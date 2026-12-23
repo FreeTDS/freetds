@@ -105,7 +105,10 @@ typedef DWORD pid_t;
 #undef strncasecmp
 #define strncasecmp strnicmp
 #if defined(HAVE__SNPRINTF) && !defined(HAVE_SNPRINTF)
-#define snprintf _snprintf
+#ifndef _tdsguard_fELDB9J1dGrLHROMPkGfXj_
+#undef snprintf
+#define snprintf (2*ThisShouldNotHappen!)
+#endif
 #endif
 
 /* use macros to use new style names */

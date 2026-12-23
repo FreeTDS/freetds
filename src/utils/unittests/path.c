@@ -84,8 +84,8 @@ TEST_MAIN()
 	fclose(f);
 	unlink("path.txt");
 
-	/* tdsPRIdir */
-	snprintf(c_buf, sizeof(c_buf), "x%" tdsPRIdir "y", TDS_DIR("abc"));
+	/* tdsPRIdir, do not use snprintf, utils cannot depend on replacements */
+	sprintf(c_buf, "x%" tdsPRIdir "y", TDS_DIR("abc"));
 	assert(strcmp(c_buf, "xabcy") == 0);
 
 	/* tds_dir_snprintf */

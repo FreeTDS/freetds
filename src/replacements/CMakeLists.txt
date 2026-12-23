@@ -16,7 +16,7 @@ include(CheckFunctionExists)
 
 set(FUNCS asprintf vasprintf strtok_r readpassphrase
 strlcpy strlcat basename getopt strsep setenv
-poll socketpair getaddrinfo)
+poll socketpair getaddrinfo snprintf)
 
 set(add_SRCS)
 

@@ -1,4 +1,4 @@
-foreach(target strings strtok_r strsep)
+foreach(target strings strtok_r strsep snprintf)
 	add_executable(r_${target} EXCLUDE_FROM_ALL ${target}.c)
 	set_target_properties(r_${target} PROPERTIES OUTPUT_NAME ${target})
 	target_link_libraries(r_${target} tds_test_base replacements tdsutils
