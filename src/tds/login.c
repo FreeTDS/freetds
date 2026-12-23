@@ -1574,6 +1574,13 @@ tds71_do_login(TDSSOCKET * tds, TDSLOGIN* login)
 	}
 
 	/*
+	 * We required encryption but server wants to do just login encrypted.
+	 * Refuse to connect.
+	 */
+	if (crypt_flag == TDS7_ENCRYPT_OFF && encryption_level == TDS_ENCRYPTION_REQUIRE)
+		return TDS_FAIL;
+
+	/*
 	 * if server has a certificate it requires at least a crypted login
 	 * (even if data is not encrypted)
 	 */

@@ -66,6 +66,12 @@ int tds_vasprintf(char **ret, const char *fmt, va_list ap);
 #define vasprintf tds_vasprintf
 #endif /* !HAVE_VASPRINTF */
 
+#if defined(_WIN32) && defined(HAVE__SNPRINTF) && !defined(HAVE_SNPRINTF)
+#undef snprintf
+int tds_snprintf(char *buf, size_t buf_len, const char *fmt, ...);
+#define snprintf tds_snprintf
+#endif
+
 #if !HAVE_STRTOK_R
 /* Some MinGW define strtok_r macro thread-safe but not reentrant but we
    need both so avoid using the macro */

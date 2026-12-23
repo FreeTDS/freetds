@@ -3709,6 +3709,11 @@ dbprrow(DBPROCESS * dbproc)
 			for (selcol = col = 1; col <= num_cols; col++) {
 				tdsdump_log(TDS_DBG_FUNC, "dbprrow calling dbaltcolid(%d,%d)\n", computeid, col);
 				colid = dbaltcolid(dbproc, computeid, col);
+				/* the column number comes from the server, col_printlens has one entry per regular column */
+				if (colid < 1 || !tds->res_info || colid > tds->res_info->num_cols) {
+					free(col_printlens);
+					return FAIL;
+				}
 				/*
 				 * The pad character is pointed to by dbopts[DBPRPAD].param.  If that pointer 
 				 * is NULL -- meaning padding is turned off -- dbstring_getchar returns -1. 
@@ -7282,9 +7287,15 @@ dbpoll(DBPROCESS * dbproc, long milliseconds, DBPROCESS ** ready_dbproc, int *re
 DBINT
 dbfirstrow(DBPROCESS * dbproc)
 {
+	const DBPROC_ROWBUF *buf;
+
 	tdsdump_log(TDS_DBG_FUNC, "dbfirstrow(%p)\n", dbproc);
 	CHECK_CONN(0);
-	return buffer_idx2row(&dbproc->row_buf, dbproc->row_buf.tail);
+	buf = &dbproc->row_buf;
+	/* no rows in the buffer */
+	if (!buf->rows || buf->tail >= buf->capacity)
+		return 0;
+	return buffer_idx2row(buf, buf->tail);
 }
 
 /** \internal
@@ -7297,17 +7308,20 @@ dbfirstrow(DBPROCESS * dbproc)
 DBINT
 dblastrow(DBPROCESS * dbproc)
 {
+	const DBPROC_ROWBUF *buf;
 	int idx;
 
 	tdsdump_log(TDS_DBG_FUNC, "dblastrow(%p)\n", dbproc);
 	CHECK_PARAMETER(dbproc, SYBENULL, 0);
-	idx = dbproc->row_buf.head;
-	if (dbproc->row_buf.head != dbproc->row_buf.tail) {
-		if (--idx < 0) 
-			idx = dbproc->row_buf.capacity - 1;
-	}
-	assert(idx >= 0);
-	return buffer_idx2row(&dbproc->row_buf, idx);
+	buf = &dbproc->row_buf;
+	/* no rows in the buffer */
+	if (!buf->rows || buf->tail >= buf->capacity)
+		return 0;
+	/* last row is just before head, this works also if the buffer is full */
+	idx = buf->head - 1;
+	if (idx < 0)
+		idx = buf->capacity - 1;
+	return buffer_idx2row(buf, idx);
 }
 
 

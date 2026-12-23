@@ -11,7 +11,7 @@ dnl ------------------------------------------------------------
 # ------------------------------------------------------------
 # Initialization
 # ------------------------------------------------------------
-AC_INIT(FreeTDS, 1.6.5)
+AC_INIT(FreeTDS, 1.6.6)
 AC_CONFIG_SRCDIR(src/dblib/dblib.c)
 AC_PREREQ(2.53)
 
@@ -502,7 +502,7 @@ TDS_NULL_IS_ZERO
 # ------------------------------------------------------------
 # Checks for library functions.
 # ------------------------------------------------------------
-AC_CHECK_FUNCS([vsnprintf _vsnprintf _vscprintf gettimeofday \
+AC_CHECK_FUNCS([_snprintf vsnprintf _vsnprintf _vscprintf gettimeofday \
 nl_langinfo locale_charset setenv putenv \
 getuid getpwuid getpwuid_r fstat alarm fork \
 gethrtime localtime_r setitimer eventfd \
@@ -537,7 +537,7 @@ ACX_POP_LIBS
 
 AC_REPLACE_FUNCS([asprintf vasprintf strtok_r readpassphrase \
 strlcpy strlcat basename getopt strsep daemon setenv \
-poll socketpair getaddrinfo])
+poll socketpair getaddrinfo snprintf])
 AC_FUNC_FSEEKO
 TDS_GETTIMEMILLI
 AC_FUNC_ALLOCA

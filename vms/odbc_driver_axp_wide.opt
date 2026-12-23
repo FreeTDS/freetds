@@ -97,6 +97,7 @@ SYMBOL_VECTOR = (SQLAllocConnect=PROCEDURE,-
 		SQLTables=PROCEDURE,-
 		SQLTransact=PROCEDURE,-
 		SQLColAttributeW=PROCEDURE,-
+		SQLColAttributesW=PROCEDURE,-
 		SQLColumnPrivilegesW=PROCEDURE,-
 		SQLColumnsW=PROCEDURE,-
 		SQLConnectW=PROCEDURE,-

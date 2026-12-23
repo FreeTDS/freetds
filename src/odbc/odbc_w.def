@@ -87,6 +87,7 @@ EXPORTS
 	DllUnregisterServer PRIVATE
 	SQLGetTypeInfoW = SQLGetTypeInfo
 	SQLColAttributeW
+	SQLColAttributesW
 	SQLColumnPrivilegesW
 	SQLColumnsW
 	SQLConnectW
