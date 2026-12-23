@@ -53,12 +53,17 @@
 #define TDS_GET_COLUMN_TYPE(col) do { \
 	TDS_TINYINT _tds_type = tds_get_byte(tds); \
 	if (!is_tds_type_valid(_tds_type)) \
-		return TDS_FAIL; \
+		return(TDS_FAIL); \
 	tds_set_column_type(tds->conn, col, (TDS_SERVER_TYPE) _tds_type); \
 } while(0)
 
 #define TDS_GET_COLUMN_INFO(tds, col) \
 	TDS_PROPAGATE(col->funcs->get_info(tds, col))
+
+#define TDS_RETURN_FREE_INFO(v) do { \
+	tds_free_results(info); \
+	res = (v); goto exit; \
+} while(0)
 
 /** \endcond */
 
@@ -1077,6 +1082,7 @@ tds_process_col_fmt(TDSSOCKET *tds, const TDSNAMELIST *names, int num_names)
 	TDSCOLUMN *curcol;
 	TDSRESULTINFO *info;
 	TDS_USMALLINT flags;
+	TDSRET res;
 
 	tds_get_usmallint(tds);	/* hdrsize */
 
@@ -1090,10 +1096,12 @@ tds_process_col_fmt(TDSSOCKET *tds, const TDSNAMELIST *names, int num_names)
 	tds->res_info = info;
 	tds_set_current_results(tds, info);
 
+#define return TDS_RETURN_FREE_INFO
+	info->ref_count++;
 	for (col = 0; col < info->num_cols; col++, names = names->next) {
 		curcol = info->columns[col];
 		if (!tds_dstr_copy(&curcol->column_name, names->name))
-			return TDS_FAIL;
+			return (TDS_FAIL);
 		/* In Sybase all 4 byte are used for usertype, while mssql place 2 byte as usertype and 2 byte as flags */
 		if (TDS_IS_MSSQL(tds)) {
 			curcol->column_usertype = tds_get_smallint(tds);
@@ -1119,7 +1127,11 @@ tds_process_col_fmt(TDSSOCKET *tds, const TDSNAMELIST *names, int num_names)
 
 	CHECK_TDS_EXTRA(tds);
 
-	return tds_alloc_row(info);
+	return (tds_alloc_row(info));
+
+#undef return
+exit:
+	return res;
 }
 
 /**
@@ -1332,7 +1344,7 @@ tds_process_param_result(TDSSOCKET * tds, TDSPARAMINFO ** pinfo)
 {
 	TDSCOLUMN *curparam;
 	TDSPARAMINFO *info;
-	TDSRET token;
+	TDSRET token, res;
 
 	tdsdump_log(TDS_DBG_FUNC, "tds_process_param_result(%p, %p)\n", tds, pinfo);
 
@@ -1350,6 +1362,9 @@ tds_process_param_result(TDSSOCKET * tds, TDSPARAMINFO ** pinfo)
 	*pinfo = info;
 	curparam = info->columns[info->num_cols - 1];
 
+#define return TDS_RETURN_FREE_INFO
+	info->ref_count++;
+
 	/*
 	 * FIXME check support for tds7+ (seem to use same format of tds5 for data...)
 	 * perhaps varint_size can be 2 or collation can be specified ??
@@ -1359,7 +1374,7 @@ tds_process_param_result(TDSSOCKET * tds, TDSPARAMINFO ** pinfo)
 	curparam->column_cur_size = curparam->column_size;	/* needed ?? */
 
 	if (tds_alloc_param_data(curparam) == NULL)
-		return TDS_FAIL;
+		return (TDS_FAIL);
 
 	token = curparam->funcs->get_data(tds, curparam);
 
@@ -1374,9 +1389,13 @@ tds_process_param_result(TDSSOCKET * tds, TDSPARAMINFO ** pinfo)
 	 * such as those returned from calls to writetext in the proc.
 	 */
 	if (!tds_dstr_isempty(&curparam->column_name) && tds_dstr_cstr(&curparam->column_name)[0] != '@')
-		tds_free_param_result(*pinfo);
+		tds_free_param_result(info);
 
-	return token;
+	return (token);
+
+#undef return
+exit:
+	return res;
 }
 
 /**
@@ -1454,6 +1473,7 @@ tds_process_compute_result(TDSSOCKET *tds, const TDSCOMPUTELIST *computelist)
 	TDSCOLUMN *curcol;
 	TDSCOMPUTEINFO *info = NULL;
 	const TDSNAMELIST *names;
+	TDSRET res;
 
 	tds_get_smallint(tds);	/* header size */
 
@@ -1490,6 +1510,9 @@ tds_process_compute_result(TDSSOCKET *tds, const TDSCOMPUTELIST *computelist)
 	info->computeid = compute_id;
 	tds_set_current_results(tds, info);
 
+#define return TDS_RETURN_FREE_INFO
+	info->ref_count++;
+
 	/* 
 	 * Iterate over compute columns returned, 
 	 *      e.g. COMPUTE SUM(x), AVG(x) would return num_cols = 2. 
@@ -1499,7 +1522,7 @@ tds_process_compute_result(TDSSOCKET *tds, const TDSCOMPUTELIST *computelist)
 		curcol = info->columns[col];
 
 		if (!tds_dstr_copy(&curcol->column_name, names->name))
-			return TDS_FAIL;
+			return (TDS_FAIL);
 
 		curcol->column_operator = tds_get_byte(tds);
 		curcol->column_operand = tds_get_byte(tds);
@@ -1507,7 +1530,7 @@ tds_process_compute_result(TDSSOCKET *tds, const TDSCOMPUTELIST *computelist)
 		/* If no name has been defined for the compute column, use "max", "avg" etc. */
 		if (tds_dstr_isempty(&curcol->column_name))
 			if (!tds_dstr_copy(&curcol->column_name, tds_pr_op(curcol->column_operator)))
-				return TDS_FAIL;
+				return (TDS_FAIL);
 
 		/*  User defined data type of the column */
 		curcol->column_usertype = tds_get_int(tds);
@@ -1534,7 +1557,7 @@ tds_process_compute_result(TDSSOCKET *tds, const TDSCOMPUTELIST *computelist)
 
 	if (by_cols) {
 		if ((info->bycolumns = tds_new0(TDS_SMALLINT, by_cols)) == NULL)
-			return TDS_FAIL;
+			return (TDS_FAIL);
 	}
 	info->by_cols = by_cols;
 
@@ -1546,7 +1569,11 @@ tds_process_compute_result(TDSSOCKET *tds, const TDSCOMPUTELIST *computelist)
 
 	CHECK_TDS_EXTRA(tds);
 
-	return tds_alloc_compute_row(info);
+	return (tds_alloc_compute_row(info));
+
+#undef return
+exit:
+	return res;
 }
 
 /**
@@ -1611,10 +1638,10 @@ tds7_get_data_info(TDSSOCKET *tds, TDSCOLUMN *curcol)
  * \tds
  */
 static TDSRET
-tds7_process_result(TDSSOCKET * tds)
+tds7_process_result(TDSSOCKET *tds)
 {
 	int col, num_cols;
-	TDSRET result;
+	TDSRET result, res;
 	TDSRESULTINFO *info;
 
 	CHECK_TDS_EXTRA(tds);
@@ -1646,6 +1673,9 @@ tds7_process_result(TDSSOCKET * tds)
 		tdsdump_log(TDS_DBG_INFO1, "set current_results (%d column%s) to tds->res_info\n", num_cols, (num_cols==1? "":"s"));
 	}
 
+#define return TDS_RETURN_FREE_INFO
+	info->ref_count++;
+
 	/*
 	 * loop through the columns populating COLINFO struct from
 	 * server response
@@ -1675,7 +1705,11 @@ tds7_process_result(TDSSOCKET * tds)
 	/* all done now allocate a row for tds_process_row to use */
 	result = tds_alloc_row(info);
 	CHECK_TDS_EXTRA(tds);
-	return result;
+	return (result);
+
+#undef return
+exit:
+	return res;
 }
 
 /**
@@ -1778,6 +1812,7 @@ tds5_process_result(TDSSOCKET * tds)
 	unsigned int col, num_cols;
 	TDSCOLUMN *curcol;
 	TDSRESULTINFO *info;
+	TDSRET res;
 
 	CHECK_TDS_EXTRA(tds);
 
@@ -1797,6 +1832,9 @@ tds5_process_result(TDSSOCKET * tds)
 	else
 		tds->res_info = info;
 
+#define return TDS_RETURN_FREE_INFO
+	info->ref_count++;
+
 	/*
 	 * loop through the columns populating COLINFO struct from
 	 * server response
@@ -1810,7 +1848,11 @@ tds5_process_result(TDSSOCKET * tds)
 		/* NOTE do not put into tds_get_data_info, param do not have locale information */
 		tds_get_n(tds, NULL, tds_get_byte(tds));
 	}
-	return tds_alloc_row(info);
+	return (tds_alloc_row(info));
+
+#undef return
+exit:
+	return res;
 }
 
 /**
@@ -1826,6 +1868,7 @@ tds5_process_result2(TDSSOCKET * tds)
 	TDS_USMALLINT col, num_cols;
 	TDSCOLUMN *curcol;
 	TDSRESULTINFO *info;
+	TDSRET res;
 
 	CHECK_TDS_EXTRA(tds);
 
@@ -1860,6 +1903,8 @@ tds5_process_result2(TDSSOCKET * tds)
 	 * loop through the columns populating COLINFO struct from
 	 * server response
 	 */
+#define return TDS_RETURN_FREE_INFO
+	info->ref_count++;
 	for (col = 0; col < info->num_cols; col++) {
 		curcol = info->columns[col];
 
@@ -1893,7 +1938,7 @@ tds5_process_result2(TDSSOCKET * tds)
 		/* if label is empty, use the table column name */
 		if (tds_dstr_isempty(&curcol->column_name))
 			if (!tds_dstr_dup(&curcol->column_name, &curcol->table_column_name))
-				return TDS_FAIL;
+				return (TDS_FAIL);
 
 		/* flags (4 bytes) */
 		curcol->column_flags = tds_get_int(tds);
@@ -1933,7 +1978,11 @@ tds5_process_result2(TDSSOCKET * tds)
 		tdsdump_log(TDS_DBG_INFO1, "\tcolsize=%d prec=%d scale=%d\n",
 			    curcol->column_size, curcol->column_prec, curcol->column_scale);
 	}
-	return tds_alloc_row(info);
+	return (tds_alloc_row(info));
+
+#undef return
+exit:
+	return res;
 }
 
 /**
@@ -2692,6 +2741,7 @@ tds_process_dyn_result(TDSSOCKET * tds)
 	TDSCOLUMN *curcol;
 	TDSPARAMINFO *info;
 	TDSDYNAMIC *dyn;
+	TDSRET res;
 
 	CHECK_TDS_EXTRA(tds);
 
@@ -2711,6 +2761,8 @@ tds_process_dyn_result(TDSSOCKET * tds)
 	}
 	tds_set_current_results(tds, info);
 
+#define return TDS_RETURN_FREE_INFO
+	info->ref_count++;
 	for (col = 0; col < info->num_cols; col++) {
 		curcol = info->columns[col];
 
@@ -2720,7 +2772,11 @@ tds_process_dyn_result(TDSSOCKET * tds)
 		tds_get_n(tds, NULL, tds_get_byte(tds));
 	}
 
-	return tds_alloc_row(info);
+	return (tds_alloc_row(info));
+
+#undef return
+exit:
+	return res;
 }
 
 /**
@@ -2733,6 +2789,7 @@ tds5_process_dyn_result2(TDSSOCKET * tds)
 	unsigned int col, num_cols;
 	TDSCOLUMN *curcol;
 	TDSPARAMINFO *info;
+	TDSRET res;
 
 	CHECK_TDS_EXTRA(tds);
 
@@ -2752,6 +2809,8 @@ tds5_process_dyn_result2(TDSSOCKET * tds)
 	}
 	tds_set_current_results(tds, info);
 
+#define return TDS_RETURN_FREE_INFO
+	info->ref_count++;
 	for (col = 0; col < info->num_cols; col++) {
 		curcol = info->columns[col];
 
@@ -2788,7 +2847,11 @@ tds5_process_dyn_result2(TDSSOCKET * tds)
 			    curcol->column_size, curcol->column_prec, curcol->column_scale);
 	}
 
-	return tds_alloc_row(info);
+	return (tds_alloc_row(info));
+
+#undef return
+exit:
+	return res;
 }
 
 /**
@@ -2873,6 +2936,7 @@ tds7_process_compute_result(TDSSOCKET * tds)
 	TDS_USMALLINT compute_id;
 	TDSCOLUMN *curcol;
 	TDSCOMPUTEINFO *info;
+	TDSRET res;
 
 	CHECK_TDS_EXTRA(tds);
 
@@ -2932,6 +2996,8 @@ tds7_process_compute_result(TDSSOCKET * tds)
 	}
 	tdsdump_log(TDS_DBG_INFO1, "processing tds7 compute result. point 1\n");
 
+#define return TDS_RETURN_FREE_INFO
+	info->ref_count++;
 	for (col = 0; col < num_cols; col++) {
 		tdsdump_log(TDS_DBG_INFO1, "processing tds7 compute result. point 2\n");
 		curcol = info->columns[col];
@@ -2943,12 +3009,16 @@ tds7_process_compute_result(TDSSOCKET * tds)
 
 		if (tds_dstr_isempty(&curcol->column_name))
 			if (!tds_dstr_copy(&curcol->column_name, tds_pr_op(curcol->column_operator)))
-				return TDS_FAIL;
+				return (TDS_FAIL);
 	}
 
 	/* all done now allocate a row for tds_process_row to use */
 	tdsdump_log(TDS_DBG_INFO1, "processing tds7 compute result. point 5 \n");
-	return tds_alloc_compute_row(info);
+	return (tds_alloc_compute_row(info));
+
+#undef return
+exit:
+	return res;
 }
 
 /**
