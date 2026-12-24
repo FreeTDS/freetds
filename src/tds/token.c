@@ -511,6 +511,18 @@ tds_process_auth(TDSSOCKET * tds)
 }
 
 /**
+ * Check that a column contains a 4 byte integer, not NULL.
+ * Used for ids received from the server, which could send any type
+ * (for a blob the data are pointers) or a shorter value.
+ */
+static bool
+is_int4_value(const TDSCOLUMN *col)
+{
+	return tds_get_conversion_type(col->on_server.column_type, col->column_size) == SYBINT4
+		&& col->column_cur_size == (TDS_INT) sizeof(TDS_INT);
+}
+
+/**
  * process all streams.
  * tds_process_tokens() is called after submitting a query with
  * tds_submit_query() and is responsible for calling the routines to
@@ -659,8 +671,8 @@ tds_process_tokens(TDSSOCKET *tds, TDS_INT *result_type, int *done_flags, unsign
 				tdsdump_log(TDS_DBG_FUNC, "%d hidden return parameters\n", pinfo ? pinfo->num_cols : -1);
 				if (pinfo && pinfo->num_cols > 0) {
 					curcol = pinfo->columns[0];
-					if (tds->current_op == TDS_OP_CURSOROPEN && tds->cur_cursor) {
-						TDSCURSOR  *cursor = tds->cur_cursor; 
+					if (tds->current_op == TDS_OP_CURSOROPEN && tds->cur_cursor && is_int4_value(curcol)) {
+						TDSCURSOR *cursor = tds->cur_cursor;
 
 						cursor->cursor_id = *(TDS_INT *) curcol->column_data;
 						tdsdump_log(TDS_DBG_FUNC, "stored internal cursor id %d\n", cursor->cursor_id);
@@ -668,7 +680,7 @@ tds_process_tokens(TDSSOCKET *tds, TDS_INT *result_type, int *done_flags, unsign
 						cursor->srv_status |= cursor->cursor_id ? TDS_CUR_ISTAT_OPEN : TDS_CUR_ISTAT_CLOSED|TDS_CUR_ISTAT_DEALLOC;
 					}
 					if ((tds->current_op == TDS_OP_PREPARE || tds->current_op == TDS_OP_PREPEXEC)
-					    && tds->cur_dyn && tds->cur_dyn->num_id == 0 && curcol->column_cur_size > 0) {
+					    && tds->cur_dyn && tds->cur_dyn->num_id == 0 && is_int4_value(curcol)) {
 						tds->cur_dyn->num_id = *(TDS_INT *) curcol->column_data;
 					}
 					if (tds->current_op == TDS_OP_UNPREPARE)
