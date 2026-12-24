@@ -549,8 +549,7 @@ TDSRET
 tds_process_tokens(TDSSOCKET *tds, TDS_INT *result_type, int *done_flags, unsigned flag)
 {
 	uint8_t marker;
-	TDSPARAMINFO *pinfo = NULL;
-	TDSCOLUMN   *curcol;
+	TDSCOLUMN *curcol;
 	TDSRET rc;
 	TDS_INT8 saved_rows_affected = tds->rows_affected;
 	TDS_INT ret_status;
@@ -627,12 +626,16 @@ tds_process_tokens(TDSSOCKET *tds, TDS_INT *result_type, int *done_flags, unsign
 		case TDS_PARAM_TOKEN:
 			tds_unget_byte(tds);
 			if (tds->current_op) {
+				TDSPARAMINFO *pinfo = NULL;
+
 				tdsdump_log(TDS_DBG_FUNC, "processing parameters for op %d\n", tds->current_op);
 				while ((marker = tds_get_byte(tds)) == TDS_PARAM_TOKEN) {
 					tdsdump_log(TDS_DBG_INFO1, "calling tds_process_param_result\n");
 					rc = tds_process_param_result(tds, &pinfo);
-					if (TDS_FAILED(rc))
+					if (TDS_FAILED(rc)) {
+						tds_free_param_results(pinfo);
 						goto set_return_exit;
+					}
 				}
 				tds_unget_byte(tds);
 				tdsdump_log(TDS_DBG_FUNC, "%d hidden return parameters\n", pinfo ? pinfo->num_cols : -1);
