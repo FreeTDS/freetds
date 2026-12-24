@@ -495,6 +495,8 @@ tds_generic_get_info(TDSSOCKET *tds, TDSCOLUMN *col)
 		break;
 	case 1:
 		col->column_size = tds_get_byte(tds);
+		if (!tds_is_valid_size(col->on_server.column_type, col->column_size))
+			return TDS_FAIL;
 		break;
 	case 0:
 		col->column_size = tds_get_size_by_type(col->column_type);
@@ -746,6 +748,9 @@ tds_variant_get(TDSSOCKET * tds, TDSCOLUMN * curcol)
 	switch (varint) {
 	case 0:
 		v->size = tds_get_size_by_type(type);
+		/* fixed types must have the exact size, later code relies on it */
+		if (colsize != (unsigned int) v->size)
+			goto error_type;
 		break;
 	case 1:
 		v->size = tds_get_byte(tds);
@@ -757,6 +762,8 @@ tds_variant_get(TDSSOCKET * tds, TDSCOLUMN * curcol)
 		goto error_type;
 	}
 	colsize -= info_len;
+	if (!tds_is_valid_size(type, v->size) || !tds_is_valid_size(type, colsize))
+		goto error_type;
 	curcol->column_cur_size = colsize;
 	if (v->data)
 		TDS_ZERO_FREE(v->data);
@@ -832,6 +839,8 @@ tds_generic_get(TDSSOCKET * tds, TDSCOLUMN * curcol)
 		colsize = tds_get_byte(tds);
 		if (colsize == 0)
 			colsize = -1;
+		else if (!tds_is_valid_size(curcol->on_server.column_type, colsize))
+			return TDS_FAIL;
 		break;
 	case 0:
 		/* TODO this should be column_size */

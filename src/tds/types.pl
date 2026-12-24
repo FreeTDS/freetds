@@ -139,7 +139,7 @@ print q|		}
 
 |;
 
-#generate
+# generate tds_get_conversion_type
 
 print q|/**
  * Return type suitable for conversions (convert all nullable types to fixed type)
@@ -181,6 +181,70 @@ print q|	case SYB5INT8:
 		break;
 	}
 	return srctype;
+}
+
+|;
+
+# generate tds_is_valid_size
+
+print q|/**
+ * Return true if the size is correct for that type.
+ * @param srctype type to check
+ * @param colsize size of type
+ * @result true if colsize is allowed
+ */
+bool
+tds_is_valid_size(TDS_SERVER_TYPE srctype, int colsize)
+{
+	switch (srctype) {
+|;
+# all types that have varint and size
+@list = grep { $_->{'varint'} > 0 && $_->{size} > 0 } values %types;
+my %sizes;
+foreach my $type (@list) {
+	$sizes{$type->{name}} = {
+		$type->{size} => 1
+	};
+}
+# extract all types that have nullable representation
+# exclude SYB5INT8 cause it collide with SYBINT8
+@list = grep { $_->{'nullable_type'} ne "0" && $_->{name} ne 'SYB5INT8' } values %types;
+foreach my $type (sort &unique(map { $_->{nullable_type} } @list)) {
+	my @list2 = sort { $a <=> $b } map { $_->{size} } grep { $_->{nullable_type} eq $type } @list;
+	foreach my $size (@list2) {
+		$sizes{$type}->{$size} = 1;
+	}
+}
+
+foreach my $type (keys %sizes) {
+	$sizes{$type} = join(',', sort { $a <=> $b } keys %{$sizes{$type}});
+}
+
+foreach my $sizes (sort &unique(values %sizes)) {
+	my @keys = grep { $sizes{$_} eq $sizes } sort keys %sizes;
+	my @list2 = split(',', $sizes);
+
+	foreach my $type (@keys) {
+		print qq|	case $type:\n|;
+	}
+	if ($#list2 == 0) {
+		print qq|		return colsize == $list2[0];\n|;
+	} elsif ($#list2 == 1) {
+		print qq@		return colsize == $list2[0] || colsize == $list2[1];\n@;
+	} else {
+		print qq|		switch (colsize) {\n|;
+		foreach my $item (@list2) {
+			print qq|		case $item:\n|;
+		}
+		print qq|			return true;
+		}
+		return false;\n|;
+	}
+}
+print q|	default:
+		break;
+	}
+	return true;
 }
 
 |;
