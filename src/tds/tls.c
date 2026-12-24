@@ -1287,12 +1287,14 @@ tds_ssl_init(TDSSOCKET *tds, bool full)
 	/* check certificate hostname */
 	if (!tds_dstr_isempty(&tds->login->cafile) && tds->login->check_ssl_hostname) {
 		X509 *cert;
+		bool valid;
 
-		cert =  SSL_get_peer_certificate(con);
+		cert = SSL_get_peer_certificate(con);
 		tls_msg = "checking hostname";
-		if (!cert || !check_hostname(cert, wanted_certificate_hostname(tds->login)))
-			goto cleanup;
+		valid = cert && check_hostname(cert, wanted_certificate_hostname(tds->login));
 		X509_free(cert);
+		if (!valid)
+			goto cleanup;
 	}
 
 	tdsdump_log(TDS_DBG_INFO1, "handshake succeeded!!\n");
