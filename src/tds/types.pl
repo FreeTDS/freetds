@@ -32,8 +32,10 @@ sub splitRow($)
 	return map { fixField($_) } ($row =~ /\G("(?:[^"]|"")*"|[^";]*);/sg);
 }
 
+die "Usage: $0 types.csv proto.h\n" if @ARGV != 2;
+
 # read header
-open(IN, '<', $ARGV[0]) or die $ARGV[0];
+open(IN, '<', $ARGV[0]) or die "$ARGV[0]: $!";
 my $hdr = lc(readLine());
 $hdr =~ s/ /_/g;
 my @fields = splitRow($hdr);
@@ -43,14 +45,17 @@ my %types;
 my $line;
 while ($line = readLine()) {
 	my %type;
-	@type{@fields} = splitRow($line);
+	my @values = splitRow($line);
+	die "wrong number of fields at $ARGV[0] line $.: $line" if @values != @fields;
+	@type{@fields} = @values;
 	next if !$type{'name'};
+	die "duplicate type $type{'name'} at $ARGV[0] line $." if exists($types{$type{'name'}});
 	$types{$type{'name'}} = \%type;
 }
 close(IN);
 
 # read types values from freetds/proto.h
-open(IN, '<', $ARGV[1]) or die $ARGV[1];
+open(IN, '<', $ARGV[1]) or die "$ARGV[1]: $!";
 while (<IN>) {
 	if (/\s+(X?SYB[A-Z0-9]+)\s+=\s+([1-9]\d+)/) {
 		my ($name, $val) = ($1, $2);
