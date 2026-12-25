@@ -75,7 +75,7 @@ ucs2_upper.h: ucs2_upper.pl Makefile
 	perl $(srcdir)/ucs2_upper.pl > $@.tmp
 	mv $@.tmp $@
 
-tds_types.h: types.pl Makefile $(top_srcdir)/misc/types.csv
+tds_types.h: types.pl Makefile $(top_srcdir)/misc/types.csv $(top_srcdir)/include/freetds/proto.h
 	perl $(srcdir)/types.pl $(top_srcdir)/misc/types.csv $(top_srcdir)/include/freetds/proto.h > $@.tmp
 	mv $@.tmp $@
 endif
