@@ -75,15 +75,15 @@ print qq|/*
 
 |;
 
-sub unique($)
+sub unique
 {
 	return keys %{{ map { $_ => 1 } @_ }};
 }
 
-sub switchValues()
+sub switchValues
 {
 	my ($indent, $column, @list) = @_;
-	foreach my $value (sort { $a <=> $b } &unique(map { $_->{$column} } @list)) {
+	foreach my $value (sort { $a <=> $b } unique(map { $_->{$column} } @list)) {
 		print $indent.qq|case $_:\n| for (sort map { $_->{'name'} } grep { $_->{$column} eq $value } @list);
 		print $indent.qq|	return $value;\n|;
 	}
@@ -99,7 +99,7 @@ tds_get_size_by_type(TDS_SERVER_TYPE servertype)
 	switch (servertype) {
 |;
 my @list = grep { $_->{'size'} != -1 } values %types;
-&switchValues("\t", 'size', @list);
+switchValues("\t", 'size', @list);
 print q|	default:
 		return 0;
 	}
@@ -118,20 +118,20 @@ tds_get_varint_size(TDSCONNECTION *conn, int datatype)
 	switch (datatype) {
 |;
 @list = grep { $_->{'varint'} != 1 && $_->{'varint'} ne '??' && uc($_->{'vendor'}) ne 'MS' && uc($_->{'vendor'}) ne 'SYB' } values %types;
-&switchValues("\t", 'varint', @list);
+switchValues("\t", 'varint', @list);
 print q|	}
 
 	if (IS_TDS7_PLUS(conn)) {
 		switch (datatype) {
 |;
 @list = grep { $_->{'varint'} != 1 && $_->{'varint'} ne '??' && uc($_->{'vendor'}) eq 'MS' } values %types;
-&switchValues("\t\t", 'varint', @list);
+switchValues("\t\t", 'varint', @list);
 print q|		}
 	} else if (IS_TDS50(conn)) {
 		switch (datatype) {
 |;
 @list = grep { $_->{'varint'} != 1 && $_->{'varint'} ne '??' && uc($_->{'vendor'}) eq 'SYB' } values %types;
-&switchValues("\t\t", 'varint', @list);
+switchValues("\t\t", 'varint', @list);
 print q|		}
 	}
 	return 1;
@@ -160,7 +160,7 @@ foreach my $type (@list)
 	die("$type->{name} should be not nullable") if $type->{nullable};
 	die("$type->{name} has invalid nullable type") if !exists($types{$type->{nullable_type}});
 }
-foreach my $type (sort &unique(map { $_->{nullable_type} } @list)) {
+foreach my $type (sort { $a cmp $b } unique(map { $_->{nullable_type} } @list)) {
 	my @list2 = grep { $_->{nullable_type} eq $type } @list;
 	print qq|	case $type:\n|;
 	if ($#list2 == 0) {
