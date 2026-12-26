@@ -3474,8 +3474,10 @@ _dbcoldata(TDSCOLUMN *colinfo)
  * \brief Cancel the current command batch.
  * 
  * \param dbproc contains all information needed by db-lib to manage communications with the server.
- * \retval SUCCEED always.
- * \sa dbcanquery(), dbnextrow(), dbresults(), dbsetinterrupt(), dbsqlexec(), dbsqlok(), dbsqlsend().
+ * \remarks During a bulk copy from program variables, discard the current
+ *	batch without rolling back earlier batches or the enclosing transaction.
+ * \return SUCCEED or FAIL.
+ * \sa bcp_sendrow(), dbcanquery(), dbnextrow(), dbresults(), dbsetinterrupt(), dbsqlexec(), dbsqlok(), dbsqlsend().
  * \todo Check for failure and return accordingly.
  */
 RETCODE
@@ -3487,6 +3489,14 @@ dbcancel(DBPROCESS * dbproc)
 	CHECK_CONN(FAIL);
 
 	tds = dbproc->tds_socket;
+	if (tds->state == TDS_SENDING && tds->out_flag == TDS_BULK &&
+	    dbproc->bcpinfo && dbproc->bcpinfo->direction == DB_IN && !dbproc->hostfileinfo) {
+		if (TDS_FAILED(tds_bcp_cancel(tds)))
+			return FAIL;
+		tds_free_bcpinfo(dbproc->bcpinfo);
+		dbproc->bcpinfo = NULL;
+		return SUCCEED;
+	}
 
 	tds_send_cancel(tds);
 	tds_process_cancel(tds);
