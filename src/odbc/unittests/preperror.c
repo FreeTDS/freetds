@@ -1,3 +1,9 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/*
+ * Copyright (C) 2003-2020  Frediano Ziglio
+ * Copyright (C) 2003  Nathaniel Talbott
+ */
+
 #include "common.h"
 
 /* test error on prepared statement, from Nathaniel Talbott test */

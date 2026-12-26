@@ -1,3 +1,10 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/*
+ * Copyright (C) 2001  Brian Bruns
+ * Copyright (C) 2002-2025  Frediano Ziglio
+ * Copyright (C) 2002-2007  James K. Lowden
+ */
+
 /* 
  * Purpose: Log in, create a table, insert a few rows, select them, and log out.   
  * Functions: dbbind dbcmd dbcolname dberrhandle dbisopt dbmsghandle dbnextrow dbnumcols dbopen dbresults dbsetlogintime dbsqlexec dbuse 

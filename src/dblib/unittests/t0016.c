@@ -1,3 +1,10 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/*
+ * Copyright (C) 2001  Brian Bruns
+ * Copyright (C) 2002-2026  Frediano Ziglio
+ * Copyright (C) 2026  Matt McNabb
+ */
+
 /* 
  * Purpose: Test bcp in and out, and specifically bcp_colfmt()
  * Functions: bcp_colfmt bcp_columns bcp_exec bcp_init 

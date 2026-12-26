@@ -1,3 +1,6 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright (C) 2026  Frediano Ziglio */
+
 /*
  * Purpose: Test that a string truncated inside a multibyte sequence is reported
  * correctly, reporting the error used to crash, see GitHub issue #227.

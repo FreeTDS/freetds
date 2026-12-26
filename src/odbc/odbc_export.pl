@@ -1,4 +1,7 @@
 #!/usr/bin/perl
+# SPDX-License-Identifier: LGPL-2.0-or-later
+# Copyright (C) 2012-2026  Frediano Ziglio
+# Copyright (C) 2012  Christos Zoulas
 
 use strict;
 open(IN, $ARGV[0]) or die;

@@ -1,4 +1,6 @@
 #!/usr/bin/env perl
+# SPDX-License-Identifier: LGPL-2.0-or-later
+# Copyright (C) 2025  Matt McNabb
 
 use strict;
 use warnings;

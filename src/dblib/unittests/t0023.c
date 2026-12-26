@@ -1,3 +1,10 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/*
+ * Copyright (C) 2002  Nicholas S. Castellano
+ * Copyright (C) 2002  Bill Thompson
+ * Copyright (C) 2002-2018  Frediano Ziglio
+ */
+
 /* 
  * Purpose: Test retrieving compute rows
  * Functions: dbaltbind dbaltcolid dbaltop dbalttype dbnumalts

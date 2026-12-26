@@ -1,3 +1,10 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/*
+ * Copyright (C) 2002-2026  Frediano Ziglio
+ * Copyright (C) 2002-2012  James K. Lowden
+ * Copyright (C) 2015  Ramiro Morales
+ */
+
 /* 
  * Purpose: Test remote procedure calls
  * Functions:  dbretdata dbretlen dbretname dbretstatus dbrettype dbrpcinit dbrpcparam dbrpcsend 

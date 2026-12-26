@@ -1,3 +1,6 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright (C) 2016  Jeff Farr */
+
 /*
  * Purpose: this will test what is returned from a batch of queries, some that return rows and some that do not
  * This is related to a bug first identified in PHPs PDO library https://bugs.php.net/bug.php?id=72969

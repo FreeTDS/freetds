@@ -1,3 +1,9 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/*
+ * Copyright (C) 2026  Matt McNabb
+ * Copyright (C) 2026  Frediano Ziglio
+ */
+
 #include "common.h"
 
 /* Test for ODBC Rowcount when doing an update with trigger */

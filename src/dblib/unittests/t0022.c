@@ -1,3 +1,10 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/*
+ * Copyright (C) 2002-2024  Frediano Ziglio
+ * Copyright (C) 2002  Brian Bruns
+ * Copyright (C) 2004-2006  James K. Lowden
+ */
+
 /* 
  * Purpose: Test retrieving output parameters and return status 
  * Functions: DBTDS dbnumrets dbresults dbretdata dbretlen dbretname dbrettype dbsqlexec

@@ -1,3 +1,6 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright (C) 2019-2026  Frediano Ziglio */
+
 /* Test cs_will_convert
  */
 #include "common.h"

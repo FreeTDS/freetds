@@ -1,3 +1,9 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/*
+ * Copyright (C) 2004-2024  Frediano Ziglio
+ * Copyright (C) 2004  David Fraser
+ */
+
 /*
  * Code to test ODBC implementation.
  *  - David Fraser, Abelon Systems 2003.

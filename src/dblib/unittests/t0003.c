@@ -1,3 +1,9 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/*
+ * Copyright (C) 2001  Brian Bruns
+ * Copyright (C) 2002-2025  Frediano Ziglio
+ */
+
 /* 
  * Purpose: Test buffering
  * Functions: dbclrbuf dbgetrow dbsetopt 

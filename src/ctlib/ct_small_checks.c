@@ -1,3 +1,6 @@
+/* SPDX-License-Identifier: LGPL-2.0-or-later */
+/* Copyright (C) 2021  Frediano Ziglio */
+
 #undef CS_NO_LARGE_IDENTIFIERS
 #define CS_NO_LARGE_IDENTIFIERS 1
 

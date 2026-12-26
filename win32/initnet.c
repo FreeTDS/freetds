@@ -1,3 +1,10 @@
+/* SPDX-License-Identifier: LGPL-2.0-or-later */
+/*
+ * Copyright (C) 2002-2025  Frediano Ziglio
+ * Copyright (C) 2003  Peter Deacon
+ * Copyright (C) 2025  Matt McNabb
+ */
+
 #include <config.h>
 
 #if defined(_MSC_VER) && defined(_DEBUG)

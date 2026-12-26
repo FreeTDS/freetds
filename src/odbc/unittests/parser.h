@@ -1,3 +1,9 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/*
+ * Copyright (C) 2015-2024  Frediano Ziglio
+ * Copyright (C) 2026  Matt McNabb
+ */
+
 #include <freetds/pushvis.h>
 
 typedef struct odbc_parser odbc_parser;

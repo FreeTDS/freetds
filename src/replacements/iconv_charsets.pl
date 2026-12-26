@@ -1,4 +1,6 @@
 #!perl
+# SPDX-License-Identifier: LGPL-2.0-or-later
+# Copyright (C) 2016  Frediano Ziglio
 
 use strict;
 

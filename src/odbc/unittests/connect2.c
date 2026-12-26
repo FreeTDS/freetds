@@ -1,3 +1,6 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright (C) 2007-2026  Frediano Ziglio */
+
 #include "common.h"
 
 #include <freetds/utils.h>

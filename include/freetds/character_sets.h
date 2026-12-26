@@ -1,3 +1,9 @@
+/* SPDX-License-Identifier: LGPL-2.0-or-later */
+/*
+ * Copyright (C) 2003  James K. Lowden
+ * Copyright (C) 2003-2005  Frediano Ziglio
+ */
+
 /* 
  * These are the canonical names for character sets accepted by GNU iconv.  
  * See its documentation for the standard it follows.  

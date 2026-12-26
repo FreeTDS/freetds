@@ -1,3 +1,6 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright (C) 2026  Frediano Ziglio */
+
 /*
  * Purpose: Test data are converted between client and server character sets.
  * Same data sent by clients using different character sets must be stored in

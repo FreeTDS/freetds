@@ -1,4 +1,6 @@
 #!/usr/bin/perl
+# SPDX-License-Identifier: LGPL-2.0-or-later
+# Copyright (C) 2006-2026  Frediano Ziglio
 
 $magic = '@!@!@!@!@!@!@!@!@!@!@!@!@!@!@!@';
 $result = -1;

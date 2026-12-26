@@ -1,3 +1,9 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/*
+ * Copyright (C) 2003-2004  James K. Lowden
+ * Copyright (C) 2004-2020  Frediano Ziglio
+ */
+
 #include "common.h"
 #include <freetds/bool.h>
 

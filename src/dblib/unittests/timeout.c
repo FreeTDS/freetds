@@ -1,3 +1,10 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/*
+ * Copyright (C) 2007-2008  James K. Lowden
+ * Copyright (C) 2008-2023  Frediano Ziglio
+ * Copyright (C) 2016  Ramiro Morales
+ */
+
 /*
  * Purpose: Test handling of timeouts with an error handler
  * Functions:  dberrhandle, dbsetlogintime, dbsettime, dbsetopt, dbclropt, dbisopt

@@ -1,3 +1,10 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/*
+ * Copyright (C) 2001  Brian Bruns
+ * Copyright (C) 2002-2016  Frediano Ziglio
+ * Copyright (C) 2004-2010  James K. Lowden
+ */
+
 /* 
  * Purpose: Test retrieving data and attempting to initiate a new query with results pending
  * Functions: dbnextrow dbresults dbsqlexec dbgetchar 

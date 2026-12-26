@@ -1,3 +1,6 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright (C) 2026  Frediano Ziglio */
+
 /*
  * Test bulk copy in using blk_textxfer.
  * Text/image columns bound with a NULL buffer are sent separately

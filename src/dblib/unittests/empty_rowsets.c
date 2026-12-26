@@ -1,3 +1,9 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/*
+ * Copyright (C) 2017  FreeTDS contributors
+ * Copyright (C) 2018-2023  Frediano Ziglio
+ */
+
 /*
  * Purpose: Test handling of empty rowsets
  * Functions: dbcmd dbdata dbdatlen dbnextrow dbresults dbsqlexec

@@ -1,3 +1,6 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright (C) 2025-2026  Frediano Ziglio */
+
 /*
  * Test conversions to date and CS_DT_CONVFMT
  */

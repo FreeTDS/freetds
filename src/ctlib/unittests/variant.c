@@ -1,3 +1,6 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright (C) 2020-2026  Frediano Ziglio */
+
 #include "common.h"
 
 /* Testing: Retrieving SQL_VARIANT */

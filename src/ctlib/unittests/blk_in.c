@@ -1,3 +1,9 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/*
+ * Copyright (C) 2004-2026  Frediano Ziglio
+ * Copyright (C) 2004  Bill Thompson
+ */
+
 #include "common.h"
 
 #if HAVE_SYS_STAT_H

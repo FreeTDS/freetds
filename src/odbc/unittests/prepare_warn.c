@@ -1,3 +1,9 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/*
+ * Copyright (C) 2011-2012  Frediano Ziglio
+ * Copyright (C) 2011  Sebastien Flaesch
+ */
+
 /*
  * Author           : sf@4js.com
  * FreeTDS version  : 0.91RC2 (20110429)

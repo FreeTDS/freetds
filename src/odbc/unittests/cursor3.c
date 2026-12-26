@@ -1,3 +1,9 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/*
+ * Copyright (C) 2007-2008  Frediano Ziglio
+ * Copyright (C) 2007  Sebastien Flaesch
+ */
+
 /* Tests 2 active statements */
 #include "common.h"
 

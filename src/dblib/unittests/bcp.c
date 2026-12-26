@@ -1,3 +1,9 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/*
+ * Copyright (C) 2003-2007  James K. Lowden
+ * Copyright (C) 2004-2020  Frediano Ziglio
+ */
+
 /* 
  * Purpose: Test bcp functions
  * Functions: bcp_batch bcp_bind bcp_done bcp_init bcp_sendrow 

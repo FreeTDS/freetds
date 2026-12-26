@@ -1,3 +1,9 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/*
+ * Copyright (C) 2026  Frediano Ziglio
+ * Copyright (C) 2026  Matt McNabb
+ */
+
 #ifndef _tdsguard_cExsdJWxoVtc74CtjdQri5_
 #define _tdsguard_cExsdJWxoVtc74CtjdQri5_
 

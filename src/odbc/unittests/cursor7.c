@@ -1,3 +1,10 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/*
+ * Copyright (C) 2008  James K. Lowden
+ * Copyright (C) 2008-2020  Frediano Ziglio
+ * Copyright (C) 2008  Daniel A. Veiga
+ */
+
 #include "common.h"
 
 /* Test SQLFetchScroll with a non-unitary rowset, using bottom-up direction */

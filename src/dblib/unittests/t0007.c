@@ -1,3 +1,11 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/*
+ * Copyright (C) 2001  Brian Bruns
+ * Copyright (C) 2002-2016  Frediano Ziglio
+ * Copyright (C) 2004-2010  James K. Lowden
+ * Copyright (C) 2019  Eran Amitai
+ */
+
 /* 
  * Purpose: Test binding strings and ints, attempt 2nd query with results pending. 
  * Functions: dbbind dbcmd dbnextrow dbopen dbresults dbsqlexec 

@@ -1,3 +1,10 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/*
+ * Copyright (C) 2001  Brian Bruns
+ * Copyright (C) 2002-2024  Frediano Ziglio
+ * Copyright (C) 2018-2024  Aaron M. Ucko
+ */
+
 #define TDS_DONT_DEFINE_DEFAULT_FUNCTIONS
 #include "common.h"
 #include <freetds/replacements.h>

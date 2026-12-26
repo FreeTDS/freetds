@@ -1,4 +1,6 @@
 #!/bin/sh
+# SPDX-License-Identifier: LGPL-2.0-or-later
+# Copyright (C) 2004-2026  Frediano Ziglio
 
 # Additional make check test
 # check other tools (like Perl)

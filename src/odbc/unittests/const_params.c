@@ -1,3 +1,6 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright (C) 2004-2018  Frediano Ziglio */
+
 #include "common.h"
 
 /* Test for {?=call store(?,123,'foo')} syntax and run */

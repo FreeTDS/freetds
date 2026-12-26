@@ -1,3 +1,6 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright (C) 2026  Frediano Ziglio */
+
 /*
  * Test bulk copy in using array binding and blk_rowxfer_mult.
  * Check the row count passed to blk_rowxfer_mult, behaviour taken

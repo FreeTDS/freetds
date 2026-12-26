@@ -1,3 +1,9 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/*
+ * Copyright (C) 2003-2025  Frediano Ziglio
+ * Copyright (C) 2003  Tom Rogers
+ */
+
 #include "common.h"
 
 /* test RAISERROR in a store procedure, from Tom Rogers tests */

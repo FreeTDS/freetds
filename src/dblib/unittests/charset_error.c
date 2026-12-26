@@ -1,3 +1,6 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright (C) 2026  Frediano Ziglio */
+
 /*
  * Purpose: Test that using a not available client character set is reported
  * once and with the name of the character set.

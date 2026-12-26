@@ -1,3 +1,9 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/*
+ * Copyright (C) 2001  Brian Bruns
+ * Copyright (C) 2002-2016  Frediano Ziglio
+ */
+
 /* 
  * Purpose: Test fetching 50 rows in two result sets with a 5000-row buffer.
  * Functions: dbbind dbcmd dbnextrow dbnumcols dbresults dbsetopt dbsqlexec

@@ -1,3 +1,11 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/*
+ * Copyright (C) 2001-2002  Brian Bruns
+ * Copyright (C) 2002-2016  Frediano Ziglio
+ * Copyright (C) 2002-2005  James K. Lowden
+ * Copyright (C) 2002  Bill Thompson
+ */
+
 /* 
  * Purpose: Test datetime conversion as well as dbdata() & dbdatlen()
  * Functions: dbcmd dbdata dbdatecrack dbdatlen dbnextrow dbresults dbsqlexec

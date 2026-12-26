@@ -1,3 +1,10 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/*
+ * Copyright (C) 2002  Nicholas S. Castellano
+ * Copyright (C) 2002  Bill Thompson
+ * Copyright (C) 2002-2026  Frediano Ziglio
+ */
+
 #include "common.h"
 
 static CS_RETCODE ex_servermsg_cb(CS_CONTEXT * context, CS_CONNECTION * connection, CS_SERVERMSG * errmsg);

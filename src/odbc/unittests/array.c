@@ -1,3 +1,9 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/*
+ * Copyright (C) 2005-2026  Frediano Ziglio
+ * Copyright (C) 2025  Vadim Zeitlin
+ */
+
 #include "common.h"
 #include <assert.h>
 

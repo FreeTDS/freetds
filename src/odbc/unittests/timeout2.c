@@ -1,3 +1,9 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/*
+ * Copyright (C) 2006-2016  Frediano Ziglio
+ * Copyright (C) 2006  Ou Liu
+ */
+
 #include "common.h"
 
 #ifdef HAVE_UNISTD_H

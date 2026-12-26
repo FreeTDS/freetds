@@ -1,3 +1,9 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/*
+ * Copyright (C) 2009  Frediano Ziglio
+ * Copyright (C) 2024  Aaron M. Ucko
+ */
+
 #include "common.h"
 
 static SQLLEN cnamesize;

@@ -1,3 +1,6 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright (C) 2018-2026  Frediano Ziglio */
+
 #include "common.h"
 
 #if HAVE_UNISTD_H

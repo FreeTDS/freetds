@@ -1,3 +1,9 @@
+/* SPDX-License-Identifier: LGPL-2.0-or-later */
+/*
+ * Copyright (C) 2008-2009  James K. Lowden
+ * Copyright (C) 2010-2024  Frediano Ziglio
+ */
+
 /** \file
  *  \brief Provide poll call where missing
  */

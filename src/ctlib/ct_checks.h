@@ -1,3 +1,6 @@
+/* SPDX-License-Identifier: LGPL-2.0-or-later */
+/* Copyright (C) 2021  Frediano Ziglio */
+
 #include <config.h>
 
 #include "ctpublic.h"

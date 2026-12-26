@@ -1,3 +1,9 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/*
+ * Copyright (C) 2001-2002  Brian Bruns
+ * Copyright (C) 2002-2026  Frediano Ziglio
+ */
+
 /* try login and logout multiple times in a row */
 
 #include "common.h"

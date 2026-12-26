@@ -1,3 +1,10 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/*
+ * Copyright (C) 2003  James K. Lowden
+ * Copyright (C) 2005-2026  Frediano Ziglio
+ * Copyright (C) 2005  Bill Thompson
+ */
+
 #include "common.h"
 
 /* Testing: Set and get options with ct_options */

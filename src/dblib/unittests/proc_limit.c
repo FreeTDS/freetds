@@ -1,3 +1,6 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright (C) 2023  Frediano Ziglio */
+
 /*
  * Purpose: Test reaching processes limit trigger a specific error
  * Functions: dbopen dbsetmaxprocs

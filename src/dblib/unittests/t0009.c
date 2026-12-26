@@ -1,3 +1,9 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/*
+ * Copyright (C) 2001  Brian Bruns
+ * Copyright (C) 2002-2016  Frediano Ziglio
+ */
+
 /* 
  * Purpose: Test if dbbind can handle a varlen of 0 with a column bound as STRINGBIND and a database column of CHAR.
  * Functions: dbbind dbcmd dbnextrow dbnumcols dbopen dbresults dbsqlexec 

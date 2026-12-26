@@ -1,3 +1,9 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/*
+ * Copyright (C) 2002-2026  Frediano Ziglio
+ * Copyright (C) 2002  Bill Thompson
+ */
+
 #include <freetds/utils/test_base.h>
 
 #ifdef _WIN32

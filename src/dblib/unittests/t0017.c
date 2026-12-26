@@ -1,3 +1,9 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/*
+ * Copyright (C) 2001  Brian Bruns
+ * Copyright (C) 2002-2020  Frediano Ziglio
+ */
+
 /* 
  * Purpose: Test bcp in, with dbvarylen()
  * Functions: bcp_colfmt bcp_columns bcp_exec bcp_init dbvarylen 

@@ -1,3 +1,6 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright (C) 2026  Frediano Ziglio */
+
 /*
  * Purpose: Test bcp_bind argument checks, results were compared with Sybase library (DBVERSION_100)
  * and MS ODBC bcp functions

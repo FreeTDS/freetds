@@ -1,3 +1,9 @@
+/* SPDX-License-Identifier: LGPL-2.0-or-later */
+/*
+ * Copyright (C) 2002-2004  Bill Thompson
+ * Copyright (C) 2005-2011  Frediano Ziglio
+ */
+
 if ((ret = tds_process_row_tokens(dbproc->tds_socket, &rowtype))
     == TDS_SUCCESS) {
 	if (rowtype == TDS_REG_ROW) {

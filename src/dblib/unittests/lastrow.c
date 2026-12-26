@@ -1,3 +1,6 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright (C) 2026  Frediano Ziglio */
+
 /*
  * Purpose: Test DBCURROW, DBFIRSTROW and DBLASTROW, also with an empty row buffer.
  * Clearing the buffer after each row with dbclrbuf(dbproc, DBLASTROW(dbproc))

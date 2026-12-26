@@ -1,3 +1,9 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/*
+ * Copyright (C) 2001-2002  Brian Bruns
+ * Copyright (C) 2002-2025  Frediano Ziglio
+ */
+
 /* 
  * Purpose: Test sending and receiving TEXT datatype
  * Functions: dbbind dbmoretext dbreadtext dbtxptr dbtxtimestamp dbwritetext 

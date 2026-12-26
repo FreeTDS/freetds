@@ -1,3 +1,10 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/*
+ * Copyright (C) 2001  Brian Bruns
+ * Copyright (C) 2002-2018  Frediano Ziglio
+ * Copyright (C) 2004-2007  James K. Lowden
+ */
+
 /* 
  * Purpose: Test binding of string types
  * Functions: dbbind dbcmd dbcolname dbnextrow dbnumcols dbopen dbresults dbsqlexec 

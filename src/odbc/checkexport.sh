@@ -1,4 +1,6 @@
 #!/bin/sh
+# SPDX-License-Identifier: LGPL-2.0-or-later
+# Copyright (C) 2003-2026  Frediano Ziglio
 
 EXP="nm .libs/libtdsodbc.so | grep ' T ' | sed 's,.* T ,,g'"
 

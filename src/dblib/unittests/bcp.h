@@ -1,3 +1,6 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright (C) 2003-2020  Frediano Ziglio */
+
 static const char select_table_sql[] =
 "SELECT\n"
 "	  not_null_bit\n"

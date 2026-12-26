@@ -1,3 +1,9 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/*
+ * Copyright (C) 2002-2026  Frediano Ziglio
+ * Copyright (C) 2005-2007  James K. Lowden
+ */
+
 /* 
  * Purpose: Test Some conversion, check trimming error and results
  * Functions: dbconvert dberrhandle dbmsghandle dbinit dbexit

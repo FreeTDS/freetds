@@ -1,3 +1,10 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/*
+ * Copyright (C) 2001  Brian Bruns
+ * Copyright (C) 2002-2025  Frediano Ziglio
+ * Copyright (C) 2004-2007  James K. Lowden
+ */
+
 /* 
  * Purpose: Test for proper return code from dbsqlexec()
  * Functions: db_name dbcmd dberrhandle dbmsghandle dbnextrow dbopen dbresults dbsqlexec

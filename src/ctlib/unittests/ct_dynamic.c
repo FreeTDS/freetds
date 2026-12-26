@@ -1,3 +1,9 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/*
+ * Copyright (C) 2005  Bill Thompson
+ * Copyright (C) 2015-2026  Frediano Ziglio
+ */
+
 #include "common.h"
 
 #include <stdarg.h>

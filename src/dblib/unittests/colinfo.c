@@ -1,3 +1,6 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright (C) 2018-2026  Frediano Ziglio */
+
 /*
  * Purpose: Test check dbcolinfo/dbtableinfo information
  * Functions: dbcolsource dbresults dbsqlexec dbtablecolinfo

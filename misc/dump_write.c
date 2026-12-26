@@ -1,3 +1,6 @@
+/* SPDX-License-Identifier: 0BSD */
+/* Copyright (C) 2023  Frediano Ziglio */
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <time.h>

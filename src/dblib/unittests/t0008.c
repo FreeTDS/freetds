@@ -1,3 +1,9 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/*
+ * Copyright (C) 2001  Brian Bruns
+ * Copyright (C) 2002-2016  Frediano Ziglio
+ */
+
 /* 
  * Purpose: Test buffering.  As of April 2005, jkl believes this test is broken. 
  * Functions: dbclrbuf dbsetopt 

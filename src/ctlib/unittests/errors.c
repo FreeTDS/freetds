@@ -1,3 +1,6 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright (C) 2023-2026  Frediano Ziglio */
+
 /*
  * Try usage of callbacks to get errors and messages from library.
  */

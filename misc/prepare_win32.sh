@@ -1,4 +1,6 @@
 #!/bin/bash
+# SPDX-License-Identifier: LGPL-2.0-or-later
+# Copyright (C) 2009-2026  Frediano Ziglio
 
 # These commands prepare for Windows distribution
 

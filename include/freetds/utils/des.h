@@ -1,3 +1,9 @@
+/* SPDX-License-Identifier: LGPL-2.0-or-later */
+/*
+ * Copyright (C) 2002  Steve Langasek
+ * Copyright (C) 2003-2024  Frediano Ziglio
+ */
+
 #ifndef _tdsguard_frXREepoqzIh7i5y4TSoh7_
 #define _tdsguard_frXREepoqzIh7i5y4TSoh7_
 

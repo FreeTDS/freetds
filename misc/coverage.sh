@@ -1,4 +1,6 @@
 #!/bin/bash
+# SPDX-License-Identifier: LGPL-2.0-or-later
+# Copyright (C) 2005-2015  Frediano Ziglio
 
 # build coverage output
 # require lcov installed

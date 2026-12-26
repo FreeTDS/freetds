@@ -1,3 +1,9 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/*
+ * Copyright (C) 2003-2004  Frediano Ziglio
+ * Copyright (C) 2026  Matt McNabb
+ */
+
 #include "common.h"
 #include <odbcss.h>
 

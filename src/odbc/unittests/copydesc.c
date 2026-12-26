@@ -1,3 +1,6 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright (C) 2006-2022  Frediano Ziglio */
+
 #include "common.h"
 
 /* Test SQLCopyDesc and SQLAllocHandle(SQL_HANDLE_DESC) */

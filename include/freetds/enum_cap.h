@@ -1,3 +1,6 @@
+/* SPDX-License-Identifier: LGPL-2.0-or-later */
+/* Copyright (C) 2006  James K. Lowden */
+
 typedef enum tds_request_capability 
 	{                   TDS_REQ_LANG =  1
 	,                    TDS_REQ_RPC =  2

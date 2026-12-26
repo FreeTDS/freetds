@@ -1,3 +1,6 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright (C) 2003-2017  Frediano Ziglio */
+
 #include "common.h"
 
 /* Test for {?=call store(?)} syntax and run */

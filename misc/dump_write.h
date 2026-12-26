@@ -1,3 +1,6 @@
+/* SPDX-License-Identifier: 0BSD */
+/* Copyright (C) 2023  Frediano Ziglio */
+
 #ifndef dump_write_h_eOjyViTDpnYyJ8gBhnGtqv
 #define dump_write_h_eOjyViTDpnYyJ8gBhnGtqv 1
 

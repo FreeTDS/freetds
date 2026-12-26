@@ -1,3 +1,6 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright (C) 2008-2026  Frediano Ziglio */
+
 /* This test requires no wide characters */
 #undef UNICODE
 #undef _UNICODE

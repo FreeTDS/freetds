@@ -1,3 +1,6 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright (C) 2003-2026  Frediano Ziglio */
+
 /*
  * Test reading data with SQLGetData
  */

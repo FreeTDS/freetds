@@ -1,3 +1,9 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/*
+ * Copyright (C) 2003  Suhasini Sriramulu
+ * Copyright (C) 2003-2026  Frediano Ziglio
+ */
+
 #include "common.h"
 
 /* Testing: Client Messages */

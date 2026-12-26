@@ -1,3 +1,6 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright (C) 2018  Frediano Ziglio */
+
 #include "common.h"
 
 /* Check that on queries returning 0 rows and NOCOUNT active SQLExecDirect returns success.

@@ -1,3 +1,6 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright (C) 2008-2023  Frediano Ziglio */
+
 /* test win64 consistency */
 #include "common.h"
 

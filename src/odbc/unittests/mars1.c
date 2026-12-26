@@ -1,3 +1,9 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/*
+ * Copyright (C) 2012-2026  Frediano Ziglio
+ * Copyright (C) 2025  Matt McNabb
+ */
+
 #include "common.h"
 
 /* first MARS test, test 2 concurrent recordset */

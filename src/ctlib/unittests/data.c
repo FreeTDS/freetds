@@ -1,3 +1,6 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright (C) 2019-2026  Frediano Ziglio */
+
 /* Test some data from server. Currently tests MS XML type */
 #include "common.h"
 

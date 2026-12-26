@@ -1,3 +1,6 @@
+/* SPDX-License-Identifier: LGPL-2.0-or-later */
+/* Copyright (C) 2003  James K. Lowden */
+
 {        SYBEICONVI,        EXINFO,	"WARNING! Some character(s) could not be converted into client's character set. Unconverted bytes were changed to question marks ('?')."},
 {        SYBEICONVO,        EXUSER,	"Error converting client characters into server's character set. Some character(s) could not be converted."},
 {        SYBEAAMT,       EXPROGRAM,	"User attempted a dbaltbind() with mismatched column and variable types."},

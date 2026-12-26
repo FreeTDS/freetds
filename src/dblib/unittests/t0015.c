@@ -1,3 +1,9 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/*
+ * Copyright (C) 2001  Brian Bruns
+ * Copyright (C) 2002-2018  Frediano Ziglio
+ */
+
 /* 
  * Purpose: Test binding and retrieving strings and ints, and cancelling results 
  * Functions: dbbind dbcancel dbnextrow dbnumcols dbresults dbsqlexec 

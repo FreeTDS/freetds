@@ -1,3 +1,6 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright (C) 2006-2026  Frediano Ziglio */
+
 #include "common.h"
 #include <ctype.h>
 #include "parser.h"

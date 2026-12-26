@@ -1,3 +1,6 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright (C) 2020-2026  Frediano Ziglio */
+
 /*
  * Purpose: Test bcp functions, specifically some NULL behaviour
  * Functions: bcp_bind bcp_done bcp_init bcp_sendrow

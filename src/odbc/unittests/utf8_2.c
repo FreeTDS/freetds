@@ -1,3 +1,9 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/*
+ * Copyright (C) 2008-2025  Frediano Ziglio
+ * Copyright (C) 2025  Matt McNabb
+ */
+
 #include "common.h"
 #include <freetds/macros.h>
 

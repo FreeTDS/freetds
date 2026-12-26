@@ -1,3 +1,9 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/*
+ * Copyright (C) 2003-2015  Frediano Ziglio
+ * Copyright (C) 2003  Gerhard Esterhuizen
+ */
+
 /**
  * Summary: Freetds binary patch test.
  * Author:  Gerhard Esterhuizen <ge AT swistgroup.com>

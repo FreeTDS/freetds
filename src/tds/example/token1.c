@@ -1,3 +1,9 @@
+/* SPDX-License-Identifier: LGPL-2.0-or-later */
+/*
+ * Copyright (C) 2002  Bill Thompson
+ * Copyright (C) 2003-2011  Frediano Ziglio
+ */
+
 done = 0;
 
     /* see what "result" tokens we have. a "result" in ct-lib terms also  */

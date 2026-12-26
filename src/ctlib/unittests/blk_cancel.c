@@ -1,3 +1,6 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright (C) 2026  Frediano Ziglio */
+
 /*
  * Test bulk copy cancellation (blk_done with CS_BLK_CANCEL).
  * Check data not committed are discarded and that connection

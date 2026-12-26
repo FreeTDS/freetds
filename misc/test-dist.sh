@@ -1,4 +1,6 @@
 #!/bin/sh
+# SPDX-License-Identifier: LGPL-2.0-or-later
+# Copyright (C) 2003-2026  Frediano Ziglio
 
 # This script test that Makefiles are able to produce a good
 # distribution

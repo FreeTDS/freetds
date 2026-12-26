@@ -1,3 +1,6 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright (C) 2025  Frediano Ziglio */
+
 #include "common.h"
 
 /* Re-execute a prepared SELECT after SQLCloseCursor failed to fecth all rows */

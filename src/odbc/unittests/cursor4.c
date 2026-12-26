@@ -1,3 +1,9 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/*
+ * Copyright (C) 2007-2020  Frediano Ziglio
+ * Copyright (C) 2007  Sebastien Flaesch
+ */
+
 /* Test sp_cursorprepare / sp_cursorexecute usage to support SELECT FOR UPDATE
  * This test compiles and works fine with SQL Server Native Client, and uses
  * the sp_cursor* API Server Cursors ...

@@ -1,3 +1,9 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/*
+ * Copyright (C) 2006  James K. Lowden
+ * Copyright (C) 2006-2020  Frediano Ziglio
+ */
+
 /* 
  * Purpose: Test remote procedure calls
  * Functions:  

@@ -1,3 +1,9 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/*
+ * Copyright (C) 2004-2005  Bill Thompson
+ * Copyright (C) 2004-2026  Frediano Ziglio
+ */
+
 #include "common.h"
 
 static int update_second_table(CS_COMMAND * cmd2, char *value);

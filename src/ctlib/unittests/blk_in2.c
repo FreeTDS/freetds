@@ -1,3 +1,6 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright (C) 2007-2026  Frediano Ziglio */
+
 /*
  * Test from MATSUMOTO, Tadashi
  * Cfr "blk_init fails by the even number times execution" on ML, 2007-03-09

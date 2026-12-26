@@ -1,3 +1,9 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/*
+ * Copyright (C) 2007-2023  Frediano Ziglio
+ * Copyright (C) 2007  James K. Lowden
+ */
+
 /* 
  * Purpose: Test NULL behavior in order to fix problems with PHP and NULLs
  * PHP use dbdata to get data

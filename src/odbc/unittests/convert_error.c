@@ -1,3 +1,9 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/*
+ * Copyright (C) 2004-2023  Frediano Ziglio
+ * Copyright (C) 2004  Keith Woodard
+ */
+
 /*
  * test SQLBindParameter with text and Sybase 
  * test from Keith Woodard (bug #885122)

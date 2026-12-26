@@ -1,3 +1,9 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/*
+ * Copyright (C) 2001  Brian Bruns
+ * Copyright (C) 2002-2025  Frediano Ziglio
+ * Copyright (C) 2006-2008  James K. Lowden
+ */
 
 #ifndef _tdsguard_daeUPbmgBl59GOSecr8sMB_
 #define _tdsguard_daeUPbmgBl59GOSecr8sMB_

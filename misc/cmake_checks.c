@@ -1,3 +1,6 @@
+/* SPDX-License-Identifier: LGPL-2.0-or-later */
+/* Copyright (C) 2015-2025  Frediano Ziglio */
+
 #define _GNU_SOURCE
 #include <stdarg.h>
 #include <stdio.h>

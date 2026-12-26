@@ -1,3 +1,9 @@
+/* SPDX-License-Identifier: LGPL-2.0-or-later */
+/*
+ * Copyright (C) 2005-2007  James K. Lowden
+ * Copyright (C) 2005-2026  Frediano Ziglio
+ */
+
 typedef struct dblib_buffer_row {
 	/** pointer to result information */
 	TDSRESULTINFO *resinfo;

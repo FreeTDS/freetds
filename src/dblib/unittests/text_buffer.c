@@ -1,3 +1,6 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright (C) 2005-2018  Frediano Ziglio */
+
 /* 
  * Purpose: Test to see if row buffering and blobs works correctly.
  * Functions: dbbind dbnextrow dbopen dbresults dbsqlexec dbgetrow

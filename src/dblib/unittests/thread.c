@@ -1,3 +1,9 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/*
+ * Copyright (C) 2005-2020  Frediano Ziglio
+ * Copyright (C) 2005  Liam Widdowson
+ */
+
 /* 
  * Purpose: Test dblib thread safety
  */

@@ -1,3 +1,6 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright (C) 2017-2026  Frediano Ziglio */
+
 /* Test we can insert long binary into database.
  */
 #include "common.h"

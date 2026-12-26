@@ -1,3 +1,6 @@
+/* SPDX-License-Identifier: LGPL-2.0-or-later */
+/* Copyright (C) 2004-2026  Frediano Ziglio */
+
 #ifndef _tdsguard_d0MZPmUZs0d3gpgxVUiFES_
 #define _tdsguard_d0MZPmUZs0d3gpgxVUiFES_
 
