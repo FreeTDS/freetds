@@ -33,6 +33,7 @@ TESTS =	\
 	file_stream$(EXEEXT) \
 	addrinfo2str$(EXEEXT) \
 	spn$(EXEEXT) \
+	bcp_row_size$(EXEEXT) \
 	$(NULL)
 
 # flags test commented, not necessary for 0.62
@@ -78,6 +79,7 @@ sec_negotiate_SOURCES	= sec_negotiate.c
 file_stream_SOURCES =       file_stream.c
 addrinfo2str_SOURCES	= addrinfo2str.c
 spn_SOURCES	= spn.c
+bcp_row_size_SOURCES	= bcp_row_size.c
 if !HAVE_SSPI
 TESTS += cbt$(EXEEXT)
 cbt_SOURCES = cbt.c
