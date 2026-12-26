@@ -61,8 +61,9 @@
 	TDS_PROPAGATE(col->funcs->get_info(tds, col))
 
 #define TDS_RETURN_FREE_INFO(v) do { \
-	tds_free_results(info); \
-	res = (v); goto exit; \
+	res = (v); \
+	tds_release_read_results(tds, info, res); \
+	goto exit; \
 } while(0)
 
 /** \endcond */
@@ -119,13 +120,34 @@ static int tds_alloc_get_string(TDSSOCKET * tds, /*@special@*/ char **string, si
  */
 
 /**
+ * Release the reference to results held while reading their format.
+ * If the read failed the columns are only partially filled so make sure
+ * nobody can use them.
+ * \tds
+ * \param info results to release
+ * \param rc   result of the read
+ */
+static void
+tds_release_read_results(TDSSOCKET *tds, TDSRESULTINFO *info, TDSRET rc)
+{
+	if (TDS_FAILED(rc)) {
+		tds_detach_results(info);
+		if (tds->res_info == info) {
+			tds->res_info = NULL;
+			tds_free_results(info);
+		}
+	}
+	tds_free_results(info);
+}
+
+/**
  * tds_process_default_tokens() is a catch all function that is called to
  * process tokens not known to other tds_process_* routines
  * @tds
  * @param marker Token type
  */
 static TDSRET
-tds_process_default_tokens(TDSSOCKET * tds, uint8_t marker)
+tds_process_default_tokens(TDSSOCKET *tds, uint8_t marker)
 {
 	unsigned int tok_size;
 	int done_flags;
@@ -185,7 +207,9 @@ tds_process_default_tokens(TDSSOCKET * tds, uint8_t marker)
 
 			type = tds_get_byte(tds);
 			size = tds_get_byte(tds);
-			tok_size -= 2 + size;
+			if (IS_TDSDEAD(tds))
+				return TDS_FAIL;
+			tok_size -= TDS_MIN(tok_size, 2u + size);
 			if (type != 1 && type != 2) {
 				tds_get_n(tds, NULL, size);
 				continue;
@@ -487,6 +511,18 @@ tds_process_auth(TDSSOCKET * tds)
 }
 
 /**
+ * Check that a column contains a 4 byte integer, not NULL.
+ * Used for ids received from the server, which could send any type
+ * (for a blob the data are pointers) or a shorter value.
+ */
+static bool
+is_int4_value(const TDSCOLUMN *col)
+{
+	return tds_get_conversion_type(col->on_server.column_type, col->column_size) == SYBINT4
+		&& col->column_cur_size == (TDS_INT) sizeof(TDS_INT);
+}
+
+/**
  * process all streams.
  * tds_process_tokens() is called after submitting a query with
  * tds_submit_query() and is responsible for calling the routines to
@@ -543,8 +579,7 @@ TDSRET
 tds_process_tokens(TDSSOCKET *tds, TDS_INT *result_type, int *done_flags, unsigned flag)
 {
 	uint8_t marker;
-	TDSPARAMINFO *pinfo = NULL;
-	TDSCOLUMN   *curcol;
+	TDSCOLUMN *curcol;
 	TDSRET rc;
 	TDS_INT8 saved_rows_affected = tds->rows_affected;
 	TDS_INT ret_status;
@@ -621,19 +656,23 @@ tds_process_tokens(TDSSOCKET *tds, TDS_INT *result_type, int *done_flags, unsign
 		case TDS_PARAM_TOKEN:
 			tds_unget_byte(tds);
 			if (tds->current_op) {
+				TDSPARAMINFO *pinfo = NULL;
+
 				tdsdump_log(TDS_DBG_FUNC, "processing parameters for op %d\n", tds->current_op);
 				while ((marker = tds_get_byte(tds)) == TDS_PARAM_TOKEN) {
 					tdsdump_log(TDS_DBG_INFO1, "calling tds_process_param_result\n");
 					rc = tds_process_param_result(tds, &pinfo);
-					if (TDS_FAILED(rc))
+					if (TDS_FAILED(rc)) {
+						tds_free_param_results(pinfo);
 						goto set_return_exit;
+					}
 				}
 				tds_unget_byte(tds);
 				tdsdump_log(TDS_DBG_FUNC, "%d hidden return parameters\n", pinfo ? pinfo->num_cols : -1);
 				if (pinfo && pinfo->num_cols > 0) {
 					curcol = pinfo->columns[0];
-					if (tds->current_op == TDS_OP_CURSOROPEN && tds->cur_cursor) {
-						TDSCURSOR  *cursor = tds->cur_cursor; 
+					if (tds->current_op == TDS_OP_CURSOROPEN && tds->cur_cursor && is_int4_value(curcol)) {
+						TDSCURSOR *cursor = tds->cur_cursor;
 
 						cursor->cursor_id = *(TDS_INT *) curcol->column_data;
 						tdsdump_log(TDS_DBG_FUNC, "stored internal cursor id %d\n", cursor->cursor_id);
@@ -641,7 +680,7 @@ tds_process_tokens(TDSSOCKET *tds, TDS_INT *result_type, int *done_flags, unsign
 						cursor->srv_status |= cursor->cursor_id ? TDS_CUR_ISTAT_OPEN : TDS_CUR_ISTAT_CLOSED|TDS_CUR_ISTAT_DEALLOC;
 					}
 					if ((tds->current_op == TDS_OP_PREPARE || tds->current_op == TDS_OP_PREPEXEC)
-					    && tds->cur_dyn && tds->cur_dyn->num_id == 0 && curcol->column_cur_size > 0) {
+					    && tds->cur_dyn && tds->cur_dyn->num_id == 0 && is_int4_value(curcol)) {
 						tds->cur_dyn->num_id = *(TDS_INT *) curcol->column_data;
 					}
 					if (tds->current_op == TDS_OP_UNPREPARE)
@@ -2094,7 +2133,8 @@ tds_process_featureextack(TDSSOCKET * tds)
 			break;
 
 		data_len = tds_get_uint(tds);
-		tds_get_n(tds, NULL, data_len);
+		if (!tds_get_n(tds, NULL, data_len) || IS_TDSDEAD(tds))
+			return TDS_FAIL;
 	}
 	return TDS_SUCCESS;
 }

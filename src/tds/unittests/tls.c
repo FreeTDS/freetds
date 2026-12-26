@@ -18,7 +18,8 @@
  */
 
 /*
- * Check check_hostname and tls-server-end-point hash functions
+ * Check check_hostname and tls-server-end-point hash functions.
+ * Check certificates are not leaked by the handshake.
  */
 #undef NDEBUG
 #include "../tls.c"
@@ -28,6 +29,20 @@
 #include <freetds/tds/data.h>
 
 #include <freetds/bool.h>
+#include <freetds/thread.h>
+#include <freetds/replacements.h>
+
+#if HAVE_UNISTD_H
+#include <unistd.h>
+#endif /* HAVE_UNISTD_H */
+
+#if HAVE_SYS_SOCKET_H
+#include <sys/socket.h>
+#endif /* HAVE_SYS_SOCKET_H */
+
+#ifdef _WIN32
+#define SHUT_WR SD_SEND
+#endif
 
 #if defined(HAVE_OPENSSL) || defined(HAVE_GNUTLS)
 
@@ -196,6 +211,198 @@ test_hostnames(void)
 
 	X509_free(cert);
 }
+
+#ifdef TDS_HAVE_MUTEX
+/* self signed certificate for "www.abc.com", used by the fake server */
+static const char server_cert[] =
+"-----BEGIN CERTIFICATE-----\n"
+"MIIBmzCCAUGgAwIBAgIUAuDFxq+2XcBJvVNWYCGfm3Om6mwwCgYIKoZIzj0EAwIw\n"
+"FjEUMBIGA1UEAwwLd3d3LmFiYy5jb20wIBcNMjYxMjI0MjAzNzIwWhgPMjEyNjEx\n"
+"MzAyMDM3MjBaMBYxFDASBgNVBAMMC3d3dy5hYmMuY29tMFkwEwYHKoZIzj0CAQYI\n"
+"KoZIzj0DAQcDQgAEKUPUclwIEcVbG2VWZ+MCdatf1qUAQTpu0+WwGn0SzBqg3YKv\n"
+"C6fB8L9iyEq5ltPGqhstYd9PbWog8Flb9jPQGqNrMGkwHQYDVR0OBBYEFDol3z1y\n"
+"GEmpFwS7altpHUrvx+JEMB8GA1UdIwQYMBaAFDol3z1yGEmpFwS7altpHUrvx+JE\n"
+"MA8GA1UdEwEB/wQFMAMBAf8wFgYDVR0RBA8wDYILd3d3LmFiYy5jb20wCgYIKoZI\n"
+"zj0EAwIDSAAwRQIhAPlaqnxUiDSu4geJPsQ5UqOz+pnfm5oGOcoXK2uWS3ZfAiBN\n"
+"dmQNlz+S9JFVdx64ONYpHypQcUPmVmb04+V3OW37Yw==\n"
+"-----END CERTIFICATE-----\n";
+
+static const char server_key[] =
+"-----BEGIN PRIVATE KEY-----\n"
+"MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgWyyw+6Xg4Dtasm6W\n"
+"M01Z6VnbsxywqZM8WfYUsCDp/rmhRANCAAQpQ9RyXAgRxVsbZVZn4wJ1q1/WpQBB\n"
+"Om7T5bAafRLMGqDdgq8Lp8Hwv2LISrmW08aqGy1h309taiDwWVv2M9Aa\n"
+"-----END PRIVATE KEY-----\n";
+
+#define CA_FILENAME "tls_ca.pem"
+
+/* number of X509 objects currently allocated */
+static int num_certs = 0;
+
+/* callback return type changed in OpenSSL 1.1.0 */
+#if OPENSSL_VERSION_NUMBER < 0x10100000L || defined(LIBRESSL_VERSION_NUMBER)
+#define CERT_NEW_TYPE int
+#define CERT_NEW_RESULT 1
+#else
+#define CERT_NEW_TYPE void
+#define CERT_NEW_RESULT
+#endif
+
+static CERT_NEW_TYPE
+cert_new(void *parent TDS_UNUSED, void *ptr TDS_UNUSED, CRYPTO_EX_DATA *ad TDS_UNUSED,
+	 int idx TDS_UNUSED, long argl TDS_UNUSED, void *argp TDS_UNUSED)
+{
+	++num_certs;
+	return CERT_NEW_RESULT;
+}
+
+static void
+cert_free(void *parent TDS_UNUSED, void *ptr TDS_UNUSED, CRYPTO_EX_DATA *ad TDS_UNUSED,
+	  int idx TDS_UNUSED, long argl TDS_UNUSED, void *argp TDS_UNUSED)
+{
+	--num_certs;
+}
+
+static
+TDS_THREAD_PROC_DECLARE(tls_server_proc, arg)
+{
+	SSL *ssl = (SSL *) arg;
+
+	return TDS_THREAD_RESULT(SSL_accept(ssl) == 1);
+}
+
+static SSL_CTX *
+create_server_ctx(void)
+{
+	SSL_CTX *ctx;
+	X509 *cert;
+	EVP_PKEY *key;
+	BIO *bufio;
+
+	/* make sure library is initialized */
+	ctx = tds_init_openssl();
+	assert(ctx);
+	SSL_CTX_free(ctx);
+
+	ctx = SSL_CTX_new(SSLv23_server_method());
+	assert(ctx);
+
+	cert = load_cert(server_cert);
+	assert(SSL_CTX_use_certificate(ctx, cert) == 1);
+	X509_free(cert);
+
+	bufio = BIO_new_mem_buf((void *) server_key, -1);
+	assert(bufio);
+	key = PEM_read_bio_PrivateKey(bufio, NULL, 0, NULL);
+	BIO_free(bufio);
+	assert(key);
+	assert(SSL_CTX_use_PrivateKey(ctx, key) == 1);
+	EVP_PKEY_free(key);
+
+	return ctx;
+}
+
+/* do a full handshake with a fake server and check all certificates are released */
+static void
+test_handshake(const char *hostname, bool expected)
+{
+	TDSCONTEXT *ctx;
+	TDSSOCKET *tds;
+	TDSLOGIN *login;
+	TDS_SYS_SOCKET sockets[2];
+	SSL_CTX *server_ctx;
+	SSL *server_ssl;
+	tds_thread server_thread;
+	void *accepted = NULL;
+	bool got;
+	const int initial_certs = num_certs;
+
+	ctx = tds_alloc_context(NULL);
+	assert(ctx);
+	tds = tds_alloc_socket(ctx, 512);
+	assert(tds);
+	login = tds_alloc_login(false);
+	assert(login);
+	assert(tds_dstr_copy(&login->cafile, CA_FILENAME));
+	assert(tds_dstr_copy(&login->server_host_name, hostname));
+	login->check_ssl_hostname = 1;
+	tds->login = login;
+
+	assert(socketpair(AF_UNIX, SOCK_STREAM, 0, sockets) >= 0);
+	tds_socket_set_nosigpipe(sockets[0], 1);
+	tds->state = TDS_IDLE;
+	tds_set_s(tds, sockets[0]);
+
+	server_ctx = create_server_ctx();
+	server_ssl = SSL_new(server_ctx);
+	assert(server_ssl);
+	assert(SSL_set_fd(server_ssl, (int) sockets[1]) == 1);
+	if (tds_thread_create(&server_thread, tls_server_proc, server_ssl) != 0) {
+		perror("tds_thread_create");
+		exit(1);
+	}
+
+	got = TDS_SUCCEED(tds_ssl_init(tds, true));
+
+	/* make sure server does not wait for more data */
+	shutdown(sockets[0], SHUT_WR);
+	tds_thread_join(server_thread, &accepted);
+
+	/* server must be happy, we want to fail checking the name, not before */
+	if (!TDS_PTR2INT(accepted)) {
+		fprintf(stderr, "server handshake failed for '%s'\n", hostname);
+		got_failure = true;
+	}
+	if (got != expected) {
+		fprintf(stderr, "unexpected handshake result, got %d expected %d for '%s'\n", got, expected, hostname);
+		got_failure = true;
+	}
+
+	tds->login = NULL;
+	tds_free_socket(tds);
+	tds_free_login(login);
+	tds_free_context(ctx);
+
+	SSL_free(server_ssl);
+	SSL_CTX_free(server_ctx);
+	CLOSESOCKET(sockets[1]);
+
+	if (num_certs != initial_certs) {
+		fprintf(stderr, "%d certificate(s) leaked for '%s'\n", num_certs - initial_certs, hostname);
+		got_failure = true;
+	}
+}
+
+static void
+test_handshakes(void)
+{
+	FILE *f;
+	X509 *cert;
+
+	f = fopen(CA_FILENAME, "w");
+	assert(f);
+	fputs(server_cert, f);
+	fclose(f);
+
+	assert(X509_get_ex_new_index(0, NULL, cert_new, NULL, cert_free) >= 0);
+
+	/* check we are able to count certificates */
+	cert = load_cert(server_cert);
+	assert(num_certs == 1);
+	X509_free(cert);
+	assert(num_certs == 0);
+
+	test_handshake("www.abc.com", true);
+	test_handshake("fail.com", false);
+
+	unlink(CA_FILENAME);
+}
+#else
+static void
+test_handshakes(void)
+{
+}
+#endif
 #else
 static void
 test_end_point(const char *name TDS_UNUSED, const char *pem TDS_UNUSED, const char *expected TDS_UNUSED)
@@ -229,11 +436,17 @@ static void
 test_hostnames(void)
 {
 }
+
+static void
+test_handshakes(void)
+{
+}
 #endif
 
 TEST_MAIN()
 {
 	test_hostnames();
+	test_handshakes();
 
 	/* tls-server-end-point uses the certificate signature hash... */
 	test_end_point("RSA SHA-256", certificate, "dc3a5af024d5fdb147356a586bd281158b164e79fc5a44dccb6d71dacc3a896a");

@@ -1512,6 +1512,7 @@ void tds_swap_datatype(int coltype, void *b);
 /* tds_convert.c */
 TDSRET tds_datecrack(TDS_INT datetype, const void *di, TDSDATEREC * dr);
 TDS_SERVER_TYPE tds_get_conversion_type(TDS_SERVER_TYPE srctype, int colsize);
+bool tds_is_valid_size(TDS_SERVER_TYPE srctype, int colsize);
 extern const char tds_hex_digits[];
 
 

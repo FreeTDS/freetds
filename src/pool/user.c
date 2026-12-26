@@ -368,9 +368,9 @@ pool_user_login(TDS_POOL * pool, TDS_POOL_USER * puser)
 }
 
 bool
-pool_user_send_login_ack(TDS_POOL * pool, TDS_POOL_USER * puser)
+pool_user_send_login_ack(TDS_POOL *pool, TDS_POOL_USER *puser)
 {
-	char msg[256];
+	char msg[512];
 	char block[32];
 	TDSSOCKET *tds = puser->sock.tds, *mtds = puser->assigned_member->sock.tds;
 	TDSLOGIN *login = puser->login;
@@ -445,7 +445,7 @@ pool_user_send_login_ack(TDS_POOL * pool, TDS_POOL_USER * puser)
 	// done
 	tds->out_flag = TDS_REPLY;
 	tds_env_change(tds, TDS_ENV_DATABASE, "master", database);
-	sprintf(msg, "Changed database context to '%s'.", database);
+	snprintf(msg, sizeof(msg), "Changed database context to '%s'.", database);
 	tds_send_msg(tds, 5701, 2, 0, msg, server, NULL, 1);
 	if (!login->suppress_language) {
 		tds_env_change(tds, TDS_ENV_LANG, NULL, "us_english");
