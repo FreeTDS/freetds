@@ -61,8 +61,9 @@
 	TDS_PROPAGATE(col->funcs->get_info(tds, col))
 
 #define TDS_RETURN_FREE_INFO(v) do { \
-	tds_free_results(info); \
-	res = (v); goto exit; \
+	res = (v); \
+	tds_release_read_results(tds, info, res); \
+	goto exit; \
 } while(0)
 
 /** \endcond */
@@ -119,13 +120,34 @@ static int tds_alloc_get_string(TDSSOCKET * tds, /*@special@*/ char **string, si
  */
 
 /**
+ * Release the reference to results held while reading their format.
+ * If the read failed the columns are only partially filled so make sure
+ * nobody can use them.
+ * \tds
+ * \param info results to release
+ * \param rc   result of the read
+ */
+static void
+tds_release_read_results(TDSSOCKET *tds, TDSRESULTINFO *info, TDSRET rc)
+{
+	if (TDS_FAILED(rc)) {
+		tds_detach_results(info);
+		if (tds->res_info == info) {
+			tds->res_info = NULL;
+			tds_free_results(info);
+		}
+	}
+	tds_free_results(info);
+}
+
+/**
  * tds_process_default_tokens() is a catch all function that is called to
  * process tokens not known to other tds_process_* routines
  * @tds
  * @param marker Token type
  */
 static TDSRET
-tds_process_default_tokens(TDSSOCKET * tds, uint8_t marker)
+tds_process_default_tokens(TDSSOCKET *tds, uint8_t marker)
 {
 	unsigned int tok_size;
 	int done_flags;
