@@ -122,8 +122,16 @@ tds_bcp_init(TDSSOCKET *tds, TDSBCPINFO *bcpinfo)
 	/* TODO possibly stop at ROWFMT and copy before going to idle */
 	/* TODO check what happen if table is not present, cleanup on error */
 	while ((rc = tds_process_tokens(tds, &result_type, NULL, TDS_TOKEN_RESULTS))
-		   == TDS_SUCCESS)
-		continue;
+	       == TDS_SUCCESS) {
+		/* The column-format query must not return data rows; a malicious server
+		 * that sends one would otherwise loop here forever, because
+		 * tds_process_tokens stops at a row without consuming it.
+		 */
+		if (result_type == TDS_ROW_RESULT || result_type == TDS_COMPUTE_RESULT) {
+			rc = TDS_FAIL;
+			break;
+		}
+	}
 	TDS_PROPAGATE(rc);
 
 	/* copy the results info from the TDS socket */
@@ -205,7 +213,11 @@ tds_bcp_init(TDSSOCKET *tds, TDSBCPINFO *bcpinfo)
 
 		/* TODO use tds_process_simple_query */
 		while ((rc = tds_process_tokens(tds, &result_type, NULL, TDS_TOKEN_RESULTS))
-			   == TDS_SUCCESS) {
+		       == TDS_SUCCESS) {
+			if (result_type == TDS_ROW_RESULT || result_type == TDS_COMPUTE_RESULT) {
+				rc = TDS_FAIL;
+				break;
+			}
 		}
 		if (rc != TDS_NO_MORE_RESULTS)
 			goto cleanup;
