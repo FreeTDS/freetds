@@ -3605,7 +3605,8 @@ tds_submit_optioncmd(TDSSOCKET * tds, TDS_OPTION_CMD command, TDS_OPTION option,
 			tdsdump_log(TDS_DBG_FUNC, "what!\n");
 		}
 		tds_submit_query(tds, cmd);
-		while (tds_process_tokens(tds, &resulttype, NULL, TDS_TOKEN_RESULTS) == TDS_SUCCESS) {
+		/* do not stop at compute rows, they are ignored and would not be consumed */
+		while (tds_process_tokens(tds, &resulttype, NULL, TDS_TOKEN_RESULTS & ~TDS_STOPAT_COMPUTE) == TDS_SUCCESS) {
 			switch (resulttype) {
 			case TDS_ROWFMT_RESULT:
 				break;

@@ -2076,7 +2076,8 @@ _ct_fetch_cursor(CS_COMMAND * cmd, CS_INT type, CS_INT offset, CS_INT option, CS
 	}
 	cursor->status.fetch = TDS_CURSOR_STATE_SENT;
 
-	while ((tds_process_tokens(tds, &restype, &done_flags, TDS_TOKEN_RESULTS)) == TDS_SUCCESS) {
+	/* do not stop at compute rows, they are ignored and would not be consumed */
+	while ((tds_process_tokens(tds, &restype, &done_flags, TDS_TOKEN_RESULTS & ~TDS_STOPAT_COMPUTE)) == TDS_SUCCESS) {
 		switch (restype) {
 			case CS_ROWFMT_RESULT:
 				break;

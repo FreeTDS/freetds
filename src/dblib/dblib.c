@@ -7172,8 +7172,9 @@ dbsqlsend(DBPROCESS * dbproc)
 		dbproc->avail_flag = FALSE;
 		dbproc->envchange_rcv = 0;
 		dbproc->dbresults_state = _DB_RES_INIT;
-		while ((rc = tds_process_tokens(tds, &result_type, NULL, TDS_TOKEN_RESULTS))
-		       == TDS_SUCCESS);
+		/* do not stop at rows, they would not be consumed */
+		while ((rc = tds_process_tokens(tds, &result_type, NULL, TDS_RETURN_DONE)) == TDS_SUCCESS)
+			continue;
 		if (rc != TDS_NO_MORE_RESULTS) {
 			return FAIL;
 		}

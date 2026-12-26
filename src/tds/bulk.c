@@ -279,7 +279,8 @@ probe_sap_locking(TDSSOCKET *tds, TDSBCPINFO *bcpinfo)
 	value = 0;
 	value_found = false;
 
-	while ((rc = tds_process_tokens(tds, &resulttype, NULL, TDS_TOKEN_RESULTS)) == TDS_SUCCESS) {
+	/* do not stop at compute rows, they are ignored and would not be consumed */
+	while ((rc = tds_process_tokens(tds, &resulttype, NULL, TDS_TOKEN_RESULTS & ~TDS_STOPAT_COMPUTE)) == TDS_SUCCESS) {
 		const unsigned int stop_mask = TDS_RETURN_DONE | TDS_RETURN_ROW;
 
 		if (resulttype != TDS_ROW_RESULT)

@@ -294,8 +294,8 @@ blk_done(CS_BLKDESC * blkdesc, CS_INT type, CS_INT * outrow)
 			return CS_FAIL;
 		}
 
-		/* discard the rest of the results */
-		while ((rc = tds_process_tokens(tds, &result_type, NULL, TDS_TOKEN_RESULTS)) == TDS_SUCCESS)
+		/* discard the rest of the results, do not stop at rows, they would not be consumed */
+		while ((rc = tds_process_tokens(tds, &result_type, NULL, TDS_RETURN_DONE)) == TDS_SUCCESS)
 			continue;
 		if (rc != TDS_NO_MORE_RESULTS) {
 			_blkclient_msg(CONN(blkdesc), "blk_done", 2, 5, 1, 140, "");
@@ -667,10 +667,11 @@ _blk_rowxfer_out(CS_BLKDESC * blkdesc, CS_INT rows_to_xfer, CS_INT * rows_xferre
 		}
 
 		while ((ret = tds_process_tokens(tds, &result_type, NULL, TDS_TOKEN_RESULTS)) == TDS_SUCCESS) {
-			if (result_type == TDS_ROW_RESULT)
+			/* a compute row is not expected here and would not be consumed */
+			if (result_type == TDS_ROW_RESULT || result_type == TDS_COMPUTE_RESULT)
 				break;
 		}
-	
+
 		if (ret != TDS_SUCCESS || result_type != TDS_ROW_RESULT) {
 			_blkclient_msg(CONN(blkdesc), "blk_rowxfer", 2, 5, 1, 140, "");
 			return CS_FAIL;
