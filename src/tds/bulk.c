@@ -843,6 +843,23 @@ tds5_swap_data(const TDSCOLUMN *col TDS_UNUSED, void *p TDS_UNUSED)
 }
 
 /**
+ * Check if a column is stored in the variable part of the row.
+ * \param bcpinfo BCP information
+ * \param i index of the column
+ */
+static bool
+tds5_bcp_is_variable_column(const TDSBCPINFO *bcpinfo, int i)
+{
+	const TDSCOLUMN *bcpcol = bcpinfo->bindinfo->columns[i];
+
+	/* if possible check information from server */
+	if (bcpinfo->sybase_count > i)
+		return bcpinfo->sybase_colinfo[i].offset < 0;
+
+	return is_nullable_type(bcpcol->on_server.column_type) || bcpcol->column_nullable;
+}
+
+/**
  * Add fixed size columns to the row
  * \param bcpinfo BCP information
  * \param get_col_data function to call to retrieve data to be sent
@@ -873,14 +890,8 @@ tds5_bcp_add_fixed_columns(TDSBCPINFO *bcpinfo, tds_bcp_get_col_data get_col_dat
 		TDSCOLUMN *const bcpcol = bcpinfo->bindinfo->columns[i];
 		const TDS_INT column_size = bcpcol->on_server.column_size;
 
-		/* if possible check information from server */
-		if (bcpinfo->sybase_count > i) {
-			if (bcpinfo->sybase_colinfo[i].offset < 0)
-				continue;
-		} else {
-			if (is_nullable_type(bcpcol->on_server.column_type) || bcpcol->column_nullable)
-				continue;
-		}
+		if (tds5_bcp_is_variable_column(bcpinfo, i))
+			continue;
 
 		tdsdump_log(TDS_DBG_FUNC, "tds5_bcp_add_fixed_columns column %d (%s) is a fixed column\n", i + 1,
 			    tds_dstr_cstr(&bcpcol->column_name));
@@ -984,13 +995,8 @@ tds5_bcp_add_variable_columns(TDSBCPINFO *bcpinfo, tds_bcp_get_col_data get_col_
 		 * Is this column of "variable" type, i.e. NULLable
 		 * or naturally variable length e.g. VARCHAR
 		 */
-		if (bcpinfo->sybase_count > (TDS_INT) i) {
-			if (bcpinfo->sybase_colinfo[i].offset >= 0)
-				continue;
-		} else {
-			if (!is_nullable_type(bcpcol->on_server.column_type) && !bcpcol->column_nullable)
-				continue;
-		}
+		if (!tds5_bcp_is_variable_column(bcpinfo, i))
+			continue;
 
 		tdsdump_log(TDS_DBG_FUNC, "%4d %8d %8d %8d\n", i, ncols, row_pos, cpbytes);
 
@@ -1577,13 +1583,13 @@ tds_bcp_start_copy_in(TDSSOCKET *tds, TDSBCPINFO *bcpinfo)
 {
 	TDSCOLUMN *bcpcol;
 	int i;
-	int fixed_col_len_tot     = 0;
-	int variable_col_len_tot  = 0;
-	int column_bcp_data_size  = 0;
-	int bcp_record_size       = 0;
+	TDS_INT8 fixed_col_len_tot = 0;
+	TDS_INT8 variable_col_len_tot = 0;
+	int column_bcp_data_size = 0;
+	TDS_INT8 bcp_record_size = 0;
 	TDSRET rc;
 	TDS_INT var_cols;
-	
+
 	tdsdump_log(TDS_DBG_FUNC, "tds_bcp_start_copy_in(%p, %p)\n", tds, bcpinfo);
 
 	TDS_PROPAGATE(tds_bcp_start_insert_stmt(tds, bcpinfo));
@@ -1615,44 +1621,54 @@ tds_bcp_start_copy_in(TDSSOCKET *tds, TDSBCPINFO *bcpinfo)
 			if (type_has_textptr(bcpcol->on_server.column_type))
 				column_bcp_data_size  = 16;
 			else if (is_numeric_type(bcpcol->on_server.column_type))
-				column_bcp_data_size  = tds_numeric_bytes_per_prec[bcpcol->column_prec];
+				column_bcp_data_size = tds_numeric_bytes_per_prec[bcpcol->column_prec];
 			else
-				column_bcp_data_size  = bcpcol->column_size;
+				column_bcp_data_size = bcpcol->column_size;
+			/* an empty string is sent as a space */
+			column_bcp_data_size = TDS_MAX(column_bcp_data_size, 1);
 
 			/*
 			 * now add that size into either fixed or variable
 			 * column totals...
 			 */
 
-			if (is_nullable_type(bcpcol->on_server.column_type) || bcpcol->column_nullable) {
+			if (tds5_bcp_is_variable_column(bcpinfo, i)) {
 				var_cols++;
 				variable_col_len_tot += column_bcp_data_size;
 			} else {
-				fixed_col_len_tot += column_bcp_data_size;
+				/* the row always advances by the size on the server */
+				fixed_col_len_tot += TDS_MAX(column_bcp_data_size, bcpcol->on_server.column_size);
 			}
 		}
 
-		/* this formula taken from sybase manual...
-		 * (with extra 4 bytes possibly for datarows locked) */
+		/* number of variable columns, row number, data and row length */
+		bcp_record_size = 2 + fixed_col_len_tot + 2 + variable_col_len_tot;
 
-		bcp_record_size =  	4 +
-							(bcpinfo->datarows_locking ? 4 : 0) +
-							fixed_col_len_tot +
-							variable_col_len_tot +
-							( (int)(variable_col_len_tot / 256 ) + 1 ) +
-							(var_cols + 1) +
-							2;
+		if (bcpinfo->datarows_locking) {
+			/* 4 blank bytes at the beginning and a 2 byte offset for each variable column */
+			bcp_record_size += 4 + 2 * var_cols;
+		} else {
+			/*
+			 * Adjustment table, with an entry every 256 bytes of the entire row (not only
+			 * of the variable part) and a possible count, followed by the offset table
+			 */
+			bcp_record_size += bcp_record_size / 256 + 1 + (var_cols + 1);
+		}
 
 		tdsdump_log(TDS_DBG_FUNC, "current_record_size = %d\n", bcpinfo->bindinfo->row_size);
-		tdsdump_log(TDS_DBG_FUNC, "bcp_record_size     = %d\n", bcp_record_size);
+		tdsdump_log(TDS_DBG_FUNC, "bcp_record_size     = %" PRId64 "\n", bcp_record_size);
+
+		/* sizes come from the server, avoid overflows */
+		if (bcp_record_size > 0x7fffffff)
+			return TDS_FAIL;
 
 		if (bcp_record_size > bcpinfo->bindinfo->row_size) {
-			if (!TDS_RESIZE(bcpinfo->bindinfo->current_row, bcp_record_size)) {
+			if (!TDS_RESIZE(bcpinfo->bindinfo->current_row, (size_t) bcp_record_size)) {
 				tdsdump_log(TDS_DBG_FUNC, "could not realloc current_row\n");
 				return TDS_FAIL;
 			}
 			bcpinfo->bindinfo->row_free = tds_bcp_row_free;
-			bcpinfo->bindinfo->row_size = bcp_record_size;
+			bcpinfo->bindinfo->row_size = (TDS_INT) bcp_record_size;
 		}
 	}
 
