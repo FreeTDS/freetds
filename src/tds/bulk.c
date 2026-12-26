@@ -1041,9 +1041,15 @@ tds5_bcp_add_variable_columns(TDSBCPINFO *bcpinfo, tds_bcp_get_col_data get_col_
 			bcpcol->column_textpos = row_pos;
 		}
 
+		/* The offset table is fixed size; refuse a row with too many variable columns
+		 * rather than overflowing it.
+		 * Sybase 16 supports maximum 254 variable columns without "lock datarows".
+		 */
+		if (ncols + 1 >= TDS_VECTOR_SIZE(offsets))
+			return -1;
 		row_pos += cpbytes;
 		offsets[++ncols] = row_pos;
-		tdsdump_dump_buf(TDS_DBG_NETWORK, "BCP row buffer so far", rowbuffer,  row_pos);
+		tdsdump_dump_buf(TDS_DBG_NETWORK, "BCP row buffer so far", rowbuffer, row_pos);
 	}
 
 	tdsdump_log(TDS_DBG_FUNC, "%4d %8d %8d\n", i, ncols, row_pos);
