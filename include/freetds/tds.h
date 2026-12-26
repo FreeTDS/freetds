@@ -749,6 +749,8 @@ struct tds_column
 	TDS_UCHAR column_collation[5];
 
 	uint8_t use_iconv_out:1;
+	/** bulk copy target column has a default (TDS 7+) */
+	uint8_t column_has_default:1;
 
 	/* additional fields flags for compute results */
 	TDS_SMALLINT column_operand;

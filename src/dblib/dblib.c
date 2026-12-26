@@ -3311,6 +3311,16 @@ dbvarylen(DBPROCESS * dbproc, int column)
 	if (!colinfo)
 		return FALSE;
 
+	return _dblib_varylen(colinfo);
+}
+
+/**
+ * Determine whether a column can vary in size, like dbvarylen().
+ * \param colinfo column to check
+ */
+DBINT
+_dblib_varylen(const TDSCOLUMN * colinfo)
+{
 	if (colinfo->column_nullable)
 		return TRUE;
 

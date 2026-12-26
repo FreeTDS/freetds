@@ -79,6 +79,7 @@ static int tds5_bcp_add_variable_columns(TDSBCPINFO *bcpinfo, tds_bcp_get_col_da
 static void tds_bcp_row_free(TDSRESULTINFO* result, unsigned char *row);
 static TDSRET tds5_process_insert_bulk_reply(TDSSOCKET * tds, TDSBCPINFO *bcpinfo);
 static TDSRET probe_sap_locking(TDSSOCKET *tds, TDSBCPINFO *bcpinfo);
+static TDSRET tds7_bcp_probe_defaults(TDSSOCKET *tds, TDSBCPINFO *bcpinfo, TDSRESULTINFO *bindinfo);
 static TDSRET tds5_get_col_data_or_dflt(tds_bcp_get_col_data get_col_data,
 					TDSBCPINFO * bulk, TDSCOLUMN * bcpcol, int offset, int colnum);
 
@@ -197,6 +198,9 @@ tds_bcp_init(TDSSOCKET *tds, TDSBCPINFO *bcpinfo)
 			goto cleanup;
 	}
 
+	if (TDS_FAILED(rc = tds7_bcp_probe_defaults(tds, bcpinfo, bindinfo)))
+		goto cleanup;
+
 	if (bcpinfo->identity_insert_on) {
 
 		rc = tds_submit_queryf(tds, "set identity_insert %s on", tds_dstr_cstr(&bcpinfo->tablename));
@@ -314,6 +318,85 @@ probe_sap_locking(TDSSOCKET *tds, TDSBCPINFO *bcpinfo)
 		if (0x20000 & value)
 			tdsdump_log(TDS_DBG_WARN, "Table also has clustered index: bulk insert performance may be degraded.\n");
 	}
+	return TDS_SUCCESS;
+}
+
+/**
+ * Detect which columns of the table we're writing to have a default.
+ * \tds
+ * \param bcpinfo BCP information already prepared
+ * \param bindinfo columns of the table, marked with column_has_default
+ * \return TDS_SUCCESS or TDS_FAIL.
+ */
+static TDSRET
+tds7_bcp_probe_defaults(TDSSOCKET *tds, TDSBCPINFO *bcpinfo, TDSRESULTINFO *bindinfo)
+{
+	TDSRET rc;
+	TDS_INT resulttype;
+	const char *tablename;
+	char *quoted;
+
+	/* Only needed for inward data */
+	if (bcpinfo->direction != TDS_BCP_IN)
+		return TDS_SUCCESS;
+
+	/* sys.columns requires SQL Server 2005 */
+	if (!TDS_IS_MSSQL(tds) || tds->conn->product_version < TDS_MS_VER(9, 0, 0))
+		return TDS_SUCCESS;
+
+	tablename = tds_dstr_cstr(&bcpinfo->tablename);
+	quoted = tds_new(char, tds_quote_string(tds, NULL, tablename, -1) + 1);
+	if (!quoted)
+		return TDS_FAIL;
+	tds_quote_string(tds, quoted, tablename, -1);
+
+	/* The table can be in another database, temporary tables are in tempdb */
+	rc = tds_submit_queryf(tds,
+			       "DECLARE @t NVARCHAR(1000), @db SYSNAME, @sql NVARCHAR(1000)\n"
+			       "SET @t = N%s\n"
+			       "SET @db = PARSENAME(@t, 3)\n"
+			       "IF @db IS NULL AND LEFT(PARSENAME(@t, 1), 1) = N'#'\n"
+			       "SELECT @db = N'tempdb', @t = N'tempdb..' + QUOTENAME(PARSENAME(@t, 1))\n"
+			       "SET @sql = N'SELECT name FROM ' + ISNULL(QUOTENAME(@db) + N'.', N'')"
+			       " + N'sys.columns WHERE object_id = OBJECT_ID(@t) AND default_object_id <> 0'\n"
+			       "EXEC sp_executesql @sql, N'@t NVARCHAR(1000)', @t",
+			       quoted);
+	free(quoted);
+	TDS_PROPAGATE(rc);
+
+	while ((rc = tds_process_tokens(tds, &resulttype, NULL, TDS_TOKEN_RESULTS)) == TDS_SUCCESS) {
+		const unsigned int stop_mask = TDS_RETURN_DONE | TDS_RETURN_ROW;
+
+		if (resulttype != TDS_ROW_RESULT)
+			continue;
+
+		/* We must keep processing result tokens so that the stream is ready for subsequent queries. */
+		while ((rc = tds_process_tokens(tds, &resulttype, NULL, stop_mask)) == TDS_SUCCESS) {
+			TDSCOLUMN *namecol;
+			int i;
+
+			if (resulttype != TDS_ROW_RESULT)
+				break;
+
+			if (!tds->current_results || tds->current_results->num_cols < 1)
+				continue;
+
+			namecol = tds->current_results->columns[0];
+			if (namecol->column_cur_size < 0 || is_blob_col(namecol))
+				continue;
+
+			for (i = 0; i < bindinfo->num_cols; i++) {
+				TDSCOLUMN *curcol = bindinfo->columns[i];
+
+				if (tds_dstr_len(&curcol->column_name) == (size_t) namecol->column_cur_size
+				    && memcmp(tds_dstr_cstr(&curcol->column_name), namecol->column_data,
+					      namecol->column_cur_size) == 0)
+					curcol->column_has_default = 1;
+			}
+		}
+	}
+	TDS_PROPAGATE(rc);
+
 	return TDS_SUCCESS;
 }
 
@@ -1144,6 +1227,14 @@ tds7_bcp_send_colmetadata(TDSSOCKET *tds, TDSBCPINFO *bcpinfo)
 
 		if (tds7_bcp_column_skipped(bcpinfo, bcpcol))
 			continue;
+
+		/*
+		 * Fixed-size types cannot represent NULL, which a NOT NULL
+		 * column with a default needs so SQL Server applies the default.
+		 * Columns without a default keep the more compact type.
+		 */
+		if (bcpcol->column_has_default && bcpcol->column_varint_size == 0)
+			tds_set_column_type(tds->conn, bcpcol, tds_get_null_type(bcpcol->on_server.column_type));
 
 		if (IS_TDS72_PLUS(tds->conn))
 			tds_put_int(tds, bcpcol->column_usertype);

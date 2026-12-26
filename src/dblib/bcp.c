@@ -111,7 +111,7 @@ init_hostfile_columns(DBPROCESS *dbproc)
 			prefixlen = 4;
 			break;
 		default:
-			prefixlen = dbvarylen(dbproc, icol+1)? 1 : 0;
+			prefixlen = _dblib_varylen(pcol)? 1 : 0;
 		}
 		
 		erc = bcp_colfmt(dbproc, icol+1, pcol->column_type, prefixlen, pcol->column_size, NULL, termlen, icol+1);

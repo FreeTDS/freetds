@@ -1,7 +1,7 @@
 /*
  * Purpose: Test bcp_bind argument checks, results were compared with Sybase library (DBVERSION_100)
  * and MS ODBC bcp functions
- * Functions: bcp_bind bcp_colfmt bcp_columns bcp_done bcp_exec bcp_init bcp_sendrow
+ * Functions: bcp_batch bcp_bind bcp_colfmt bcp_collen bcp_columns bcp_done bcp_exec bcp_init bcp_options bcp_sendrow
  */
 
 #include "common.h"
@@ -152,6 +152,63 @@ test_file(const char *table, int type, const void *value, size_t len, const char
 		fprintf(stderr, "file type %d: wrong result '%s' expected '%s'\n", type, read_back(table), expected);
 		exit(1);
 	}
+}
+
+/* SQL Server applies defaults to missing fields, even for NOT NULL columns. */
+static void
+test_defaults(void)
+{
+	static const char hint[] = "KEEP_NULLS";
+	DBINT x = 42;
+	DBINT i = 9;
+	int msgno;
+
+	exec_sql("create table #defaults (i int not null default 7, x int not null, "
+		 "dt datetime not null default getdate(), d decimal(5,2) not null default 1.25, "
+		 "n numeric(10,2) not null default 2.50)");
+	assert(bcp_init(dbproc, "#defaults", NULL, NULL, DB_IN) == SUCCEED);
+	assert(bcp_bind(dbproc, (BYTE *) &x, 0, -1, NULL, 0, SYBINT4, 2) == SUCCEED);
+	assert(bcp_sendrow(dbproc) == SUCCEED);
+	assert(bcp_batch(dbproc) == 1);
+
+	/* A value bound in a later batch still overrides the default. */
+	x = 43;
+	assert(bcp_bind(dbproc, (BYTE *) &i, 0, -1, NULL, 0, SYBINT4, 1) == SUCCEED);
+	assert(bcp_sendrow(dbproc) == SUCCEED);
+
+	/* A bound column set to NULL gets the default too. */
+	x = 45;
+	assert(bcp_collen(dbproc, 0, 1) == SUCCEED);
+	assert(bcp_sendrow(dbproc) == SUCCEED);
+	assert(bcp_done(dbproc) == 2);
+
+	assert(strcmp(read_back("#defaults where i = 7 and dt is not null and d = 1.25 and n = 2.50 and x = 42"), "42") == 0);
+	assert(strcmp(read_back("#defaults where i = 9 and dt is not null and d = 1.25 and n = 2.50 and x = 43"), "43") == 0);
+	assert(strcmp(read_back("#defaults where i = 7 and dt is not null and d = 1.25 and n = 2.50 and x = 45"), "45") == 0);
+
+	/* A NOT NULL INT without a default is still checked by the client. */
+	assert(bcp_init(dbproc, "#defaults", NULL, NULL, DB_IN) == SUCCEED);
+	assert(bcp_bind(dbproc, (BYTE *) &i, 0, -1, NULL, 0, SYBINT4, 1) == SUCCEED);
+	msgno = SYBEBCNN;
+	dbsetuserdata(dbproc, (BYTE *) &msgno);
+	assert(bcp_sendrow(dbproc) == FAIL);
+	dbsetuserdata(dbproc, NULL);
+	assert(msgno == 0);
+	assert(bcp_done(dbproc) == 0);
+
+	/* KEEP_NULLS must leave the NOT NULL check to SQL Server. */
+	x = 44;
+	assert(bcp_init(dbproc, "#defaults", NULL, NULL, DB_IN) == SUCCEED);
+	assert(bcp_options(dbproc, BCPHINTS, (BYTE *) hint, sizeof(hint) - 1) == SUCCEED);
+	assert(bcp_bind(dbproc, (BYTE *) &x, 0, -1, NULL, 0, SYBINT4, 2) == SUCCEED);
+	assert(bcp_sendrow(dbproc) == SUCCEED);
+	msgno = 515;
+	dbsetuserdata(dbproc, (BYTE *) &msgno);
+	assert(bcp_done(dbproc) == -1);
+	dbsetuserdata(dbproc, NULL);
+	assert(msgno == 0);
+	assert(strcmp(read_back("#defaults where x = 44"), "none") == 0);
+	exec_sql("drop table #defaults");
 }
 
 static DBINT int_value = 123456;
@@ -329,6 +386,9 @@ TEST_MAIN()
 	if (dbtds(dbproc) >= DBTDS_5_0)
 		for (i = 0; i < TDS_VECTOR_SIZE(non_ascii_tests); ++i)
 			test(&non_ascii_tests[i]);
+
+	if (dbtds(dbproc) >= DBTDS_7_2)
+		test_defaults();
 
 	/* only Microsoft stores NVARCHAR as UTF-16 */
 	if (dbtds(dbproc) >= DBTDS_7_0)
