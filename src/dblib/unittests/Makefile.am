@@ -52,6 +52,7 @@ TESTS =	\
 	bcp_bind$(EXEEXT) \
 	charset_server$(EXEEXT) \
 	lastrow$(EXEEXT) \
+	open_fail$(EXEEXT) \
 	$(NULL)
 
 check_PROGRAMS	=	$(TESTS)
@@ -123,6 +124,7 @@ charset_error_SOURCES	=	charset_error.c
 bcp_bind_SOURCES	=	bcp_bind.c
 charset_server_SOURCES	=	charset_server.c
 lastrow_SOURCES	=	lastrow.c
+open_fail_SOURCES	=	open_fail.c
 
 noinst_LIBRARIES = libcommon.a
 libcommon_a_SOURCES = common.c common.h
