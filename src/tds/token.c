@@ -185,7 +185,9 @@ tds_process_default_tokens(TDSSOCKET * tds, uint8_t marker)
 
 			type = tds_get_byte(tds);
 			size = tds_get_byte(tds);
-			tok_size -= 2 + size;
+			if (IS_TDSDEAD(tds))
+				return TDS_FAIL;
+			tok_size -= TDS_MIN(tok_size, 2u + size);
 			if (type != 1 && type != 2) {
 				tds_get_n(tds, NULL, size);
 				continue;
@@ -2096,7 +2098,8 @@ tds_process_featureextack(TDSSOCKET * tds)
 			break;
 
 		data_len = tds_get_uint(tds);
-		tds_get_n(tds, NULL, data_len);
+		if (!tds_get_n(tds, NULL, data_len) || IS_TDSDEAD(tds))
+			return TDS_FAIL;
 	}
 	return TDS_SUCCESS;
 }
