@@ -1189,6 +1189,19 @@ init_dboptions(void)
 	return dbopts;
 }
 
+static void
+free_dboptions(DBOPTION *dbopts)
+{
+	int i;
+
+	if (!dbopts)
+		return;
+
+	for (i = 0; i < DBNUMOPTIONS; i++)
+		dbstring_free(&(dbopts[i].param));
+	free(dbopts);
+}
+
 /** \internal
  * \ingroup dblib_internal
  * \brief Form a connection with the server.
@@ -1372,7 +1385,7 @@ tdsdbopen(LOGINREC * login, const char *server, int flags)
 		tds_mutex_unlock(&dblib_mutex);
 	}
 	if (dbproc) {
-		free(dbproc->dbopts);
+		free_dboptions(dbproc->dbopts);
 		free(dbproc);
 	}
 	return NULL;
@@ -1588,10 +1601,7 @@ dbclose(DBPROCESS * dbproc)
 		}
 	}
 
-	for (i = 0; i < DBNUMOPTIONS; i++) {
-		dbstring_free(&(dbproc->dbopts[i].param));
-	}
-	free(dbproc->dbopts);
+	free_dboptions(dbproc->dbopts);
 
 	dbstring_free(&(dbproc->dboptcmd));
 
