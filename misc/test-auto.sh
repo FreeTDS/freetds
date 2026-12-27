@@ -29,6 +29,10 @@ do
 	--configure)
 		CONFIGURE=yes
 		;;
+	*)
+		echo "Option '$param' not supported! Try --help" 1>&2
+		exit 1
+		;;
 	esac
 done
 
