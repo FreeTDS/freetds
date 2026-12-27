@@ -85,7 +85,9 @@ test "$PACKAGE_VERSION" != "" || errore "PACKAGE_VERSION not found"
 
 configure=./configure
 if test $ONLINE = no && test -r Makefile; then
-	test -r "freetds-$PACKAGE_VERSION.tar.gz" -o -r "freetds-$PACKAGE_VERSION.tar.bz2" || make dist
+	# always build the package again, an old one could have different sources
+	rm -f "freetds-$PACKAGE_VERSION.tar.gz" "freetds-$PACKAGE_VERSION.tar.bz2"
+	make dist || errore "make dist failed"
 	test -r "freetds-$PACKAGE_VERSION.tar.gz" -o -r "freetds-$PACKAGE_VERSION.tar.bz2" || errore "package not found"
 	rm -rf "freetds-$PACKAGE_VERSION"
 	if test -r "freetds-$PACKAGE_VERSION.tar.gz"; then
@@ -295,9 +297,17 @@ _EOF
 	$HOST-dlltool --dllname ntwdblib.dll --input-def ntwdblib.def --output-lib .libs/libsybdb.dll.a
 	cd ../..
 
-	# replace includes
+	# replace includes, make sure to restore them even on failure
+	INCLUDE_DIR="$PWD/include"
+	restore_includes() {
+		test -d "$INCLUDE_DIR/OLD" || return 0
+		rm -f "$INCLUDE_DIR/sqldb.h" "$INCLUDE_DIR/sqlfront.h"
+		mv "$INCLUDE_DIR"/OLD/* "$INCLUDE_DIR"
+		rmdir "$INCLUDE_DIR/OLD"
+	}
+	restore_includes
+	trap restore_includes EXIT
 	cd include
-	rm -rf OLD
 	mkdir OLD
 	mv dblib.h sqldb.h sqlfront.h sybdb.h syberror.h sybfront.h OLD
 	cp $HOME/cpp/freetds/dblib/sqldb.h sqldb.h
@@ -310,11 +320,8 @@ _EOF
 	make clean
 	perl -pi.orig -e '$_ =~ s/$/ -DDBNTWIN32/ if (/^CPPFLAGS\s*=/)' Makefile
 	make -j4 check 2>> ../../../errors.txt
-	cd ../../../include
-	rm -f sqldb.h sqlfront.h
-	mv OLD/* .
-	rmdir OLD
-	cd ..
+	cd ../../..
+	restore_includes
 fi
 cat errors.txt | grep -v '^.libs/lt-\|^mkdir: cannot create directory ..libs.: File exists$' | perl -ne 'if (/visibility attribute not supported in this configuration/) {$ignore=1;$_=""} else {$ignore=0} ; print $old if !$ignore; $old=$_; END { print $old }' > ../${TYPE}_errors.txt
 rm errors.txt
@@ -325,15 +332,20 @@ if test "$PACK" = "no"; then
 fi
 
 rm -rf include doc
-find -name Makefile.in  |xargs rm
-find -name \*.in  | grep -v 'unittests\|PWD' | xargs rm
-find \( -type f -o -type l \) -a \( ! -name \*.bat -a ! -name \*.exe -a ! -name \*.def -a ! -name \*.dll -a ! -name \*.be -a ! -name \*.conf -a ! -name \*.exp -a ! -name \*.bin -a ! -name \*.in -a ! -name \*.sql \) | xargs rm
+find -name Makefile.in  | xargs -r rm
+find -name \*.in  | grep -v 'unittests\|PWD' | xargs -r rm
+find \( -type f -o -type l \) -a \( ! -name \*.bat -a ! -name \*.exe -a ! -name \*.def -a ! -name \*.dll -a ! -name \*.be -a ! -name \*.conf -a ! -name \*.exp -a ! -name \*.bin -a ! -name \*.in -a ! -name \*.sql \) | xargs -r rm
 
 find -name \*.exe | grep '/\.libs/' | while read X; do mv "${X%/.libs/*}/.libs/${X#*/.libs/}" "${X%/.libs/*}/${X#*/.libs/}"; done
 find -type d -exec rmdir {} \; 2> /dev/null || true
 find src -name .libs -type d | while read X; do mv "$X"/* "${X%/.libs}"; done
 # copy dll inside unitests directories
 find src -name \*.dll | while read X; do D=${X%/*}; test -d "$D/unittests" && cp $X "$D/unittests"; mv $X src/apps; done
+if test $configure = ../configure; then
+	# building outside the sources, file was not in this directory
+	mkdir -p win32
+	cp ../win32/installfreetds.bat win32/
+fi
 mv src/apps/libtdsodbc-0.dll win32/FreeTDS.dll
 sed 's,Debug\\,,' < win32/installfreetds.bat > win32/installfreetds.bat.new && mv -f win32/installfreetds.bat.new win32/installfreetds.bat
 
@@ -343,8 +355,8 @@ find -type d -exec rmdir {} \; 2> /dev/null || true
 find -type d -exec rmdir {} \; 2> /dev/null || true
 
 # strip any dll or exe
-find -name \*.dll | xargs $HOST-strip
-find -name \*.exe | xargs $HOST-strip
+find -name \*.dll | xargs -r $HOST-strip
+find -name \*.exe | xargs -r $HOST-strip
 
 echo '@echo off
 del err.txt ok.txt
