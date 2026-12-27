@@ -17,7 +17,7 @@ sub getExpSymbols($)
 #		print "adding $sym type $type\n";
 		$out{$sym} = $type;
 	}
-	close(SYMS);
+	close(SYMS) or die("error getting symbols from $objs");
 	return \%out;
 }
 
@@ -32,7 +32,7 @@ sub getImpSymbols($)
 		my ($type, $sym) = ($1, $2);
 		$out{$sym} = $type;
 	}
-	close(SYMS);
+	close(SYMS) or die("error getting symbols from $objs");
 	return \%out;
 }
 
@@ -57,10 +57,13 @@ while (<F>) {
 }
 close(F);
 
+my $errors = 0;
+
 # check all tds symbols are known
 foreach my $sym (sort keys %tdsSymbols) {
 	if (!defined($syms{$sym})) {
 		print STDERR "UNKNOWN $sym\n";
+		++$errors;
 		$tdsSymbols{$sym} = 1;
 	} else {
 		$tdsSymbols{$sym} = $syms{$sym};
@@ -76,7 +79,9 @@ sub checkLib($$)
 	foreach my $sym (sort keys %{&getImpSymbols($objs)}) {
 #		print "proc $sym\n";
 		next if !defined($tdsSymbols{$sym});
-		print "Symbols $sym referenced by $lib but marked as private\n" if (!$tdsSymbols{$sym});
+		next if $tdsSymbols{$sym};
+		print "Symbols $sym referenced by $lib but marked as private\n";
+		++$errors;
 	}
 	print "\n";
 }
@@ -84,4 +89,6 @@ sub checkLib($$)
 &checkLib('dblib', 'src/dblib/*.o');
 &checkLib('CTLib', 'src/ctlib/*.o');
 &checkLib('ODBC', 'src/odbc/*.o');
+
+exit($errors ? 1 : 0);
 
