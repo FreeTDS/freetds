@@ -51,7 +51,8 @@ res=$?
 
 if test -d "$GCOV_PREFIX"; then
 	if $dir/misc/coverage.sh "$GCOV_PREFIX" "$out" > /dev/null 2>&1 ; then
-		gzip -9 "$out" 2> /dev/null
+		# overwrite, file could be present if the test was executed twice
+		gzip -9 -f "$out" 2> /dev/null
 	else
 		rm -f "$out"
 	fi
