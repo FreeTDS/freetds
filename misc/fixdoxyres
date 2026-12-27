@@ -18,7 +18,7 @@ END {
 <title>Doxygen errors and warnings</title>
 </head>
 <body><pre>';
-	s,&,&amp;,; s,<,&lt;,g; s,>,&gt;,; s,",&quot;,g;
+	s,&,&amp;,g; s,<,&lt;,g; s,>,&gt;,g; s,",&quot;,g;
 	print;
 	print '</pre></body></html>';
 }
