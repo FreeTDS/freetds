@@ -43,6 +43,16 @@ sub check_row_err($) {
 	return 0;
 }
 
+# close current test, a test not finished still has the initial failure result
+sub end_test() {
+	return if !$started;
+	close(OUT);
+	push @files, $cur;
+	# reset state
+	$started = 0;
+	$cur = {};
+}
+
 $cur = {};
 while (<>) {
 	s/\r?\n$//;
@@ -51,6 +61,8 @@ while (<>) {
 		data($1) if ($1 ne '');
 #		print "$2 - $3\n";
 		if ($2 eq 'START') {
+			# previous test could have been interrupted
+			end_test();
 			++$num;
 			$cur = {
 				num => $num,
@@ -60,11 +72,7 @@ while (<>) {
 			$started = 1;
 			open(OUT, ">test$num.txt") or die qq(could not open "test$num.txt" ($!));
 		} elsif ($2 eq 'END') {
-			close(OUT);
-			push @files, $cur;
-			# reset state
-			$started = 0;
-			$cur = {};
+			end_test();
 		} elsif ($2 eq 'FILE') {
 			$cur->{fn} = $3;
 		} elsif ($2 eq 'TEST') {
@@ -96,7 +104,7 @@ while (<>) {
 				$info .= "<tr><th>$title</th><td>$msg</td></tr>\n";
 			}
 		} else {
-			if ($3 !~ /compile/ && ($2 ne 'start' || $2 ne 'end')) {
+			if ($3 !~ /compile/ && $2 ne 'start' && $2 ne 'end') {
 				die("invalid command $2");
 			}
 		}
@@ -105,6 +113,7 @@ while (<>) {
 		data($_);
 	}
 }
+end_test();
 
 $Header = qq|<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN" "http://www.w3.org/TR/html4/loose.dtd">
 <html>
@@ -196,14 +205,18 @@ foreach $i (@files) {
 	$i->{warning} = 'ignored' if ($result != 0);
 }
 
+my $file_err = 0;
+
 out_header('Operation  Success  Warnings  Log');
 foreach $i (grep { !$_->{test} } @files) {
+	$file_err = 1 if $i->{result} != 0;
 	out_row("$i->{title}  $i->{success}  $i->{warning}  <a href=\"$i->{html}\">log</a>");
 }
 out_footer();
 @files = grep { $_->{test} } @files;
 
-my $file_err = 0;
+# no tests at all means that something went wrong
+$file_err = 1 if !@files;
 
 if (!$vg) {
 	out_header('Test  Success  Warnings  Log');
