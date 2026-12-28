@@ -30,6 +30,7 @@
 /strftime
 /log_elision
 /convert_bounds
+/convert_date
 /tls
 /sec_negotiate
 /cbt

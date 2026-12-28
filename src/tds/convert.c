@@ -2220,7 +2220,8 @@ string_to_datetime(const char *instr, TDS_UINT len, int desttype, CONV_RESULT * 
 					/* ONLY be the year part of an alphabetic date */
 
 				case 4:
-					store_year(atoi(tok), &t);
+					if (!store_year(atoi(tok), &t))
+						goto string_garbled;
 					yeardone++;
 					current_state = DOING_ALPHABETIC_DATE;
 					break;
@@ -2257,11 +2258,13 @@ string_to_datetime(const char *instr, TDS_UINT len, int desttype, CONV_RESULT * 
 
 			else if (is_numeric_dateformat(tok)) {
 				tdsdump_log(TDS_DBG_INFO1, "string_to_datetime: is_numeric_dateformat\n");
-				store_numeric_date(tok, &t);
+				if (!store_numeric_date(tok, &t))
+					goto string_garbled;
 				current_state = GOING_IN_BLIND;
 			} else if (is_dd_mon_yyyy(tok)) {
 				tdsdump_log(TDS_DBG_INFO1, "string_to_datetime: is_dd_mon_yyyy\n");
-				store_dd_mon_yyy_date(tok, &t);
+				if (!store_dd_mon_yyy_date(tok, &t))
+					goto string_garbled;
 				current_state = GOING_IN_BLIND;
 			} else if (is_timeformat(tok)) {
 				tdsdump_log(TDS_DBG_INFO1, "string_to_datetime: is_timeformat\n");
@@ -2292,7 +2295,8 @@ string_to_datetime(const char *instr, TDS_UINT len, int desttype, CONV_RESULT * 
 				else
 					switch (strlen(tok)) {
 					case 4:
-						store_year(atoi(tok), &t);
+						if (!store_year(atoi(tok), &t))
+							goto string_garbled;
 						yeardone++;
 						if (monthdone && yeardone && mdaydone)
 							current_state = GOING_IN_BLIND;
@@ -2303,15 +2307,16 @@ string_to_datetime(const char *instr, TDS_UINT len, int desttype, CONV_RESULT * 
 					case 2:
 					case 1:
 						if (!mdaydone) {
-							store_mday(tok, &t);
-
+							if (!store_mday(tok, &t))
+								goto string_garbled;
 							mdaydone++;
 							if (monthdone && yeardone && mdaydone)
 								current_state = GOING_IN_BLIND;
 							else
 								current_state = DOING_ALPHABETIC_DATE;
 						} else {
-							store_year(atoi(tok), &t);
+							if (!store_year(atoi(tok), &t))
+								goto string_garbled;
 							yeardone++;
 							if (monthdone && yeardone && mdaydone)
 								current_state = GOING_IN_BLIND;
@@ -2333,7 +2338,8 @@ string_to_datetime(const char *instr, TDS_UINT len, int desttype, CONV_RESULT * 
 
 			if (is_alphabetic(tok)) {
 				if (store_monthname(tok, &t) >= 0) {
-					store_mday(last_token, &t);
+					if (!store_mday(last_token, &t))
+						goto string_garbled;
 					mdaydone++;
 					monthdone++;
 					if (monthdone && yeardone && mdaydone)
@@ -2350,9 +2356,11 @@ string_to_datetime(const char *instr, TDS_UINT len, int desttype, CONV_RESULT * 
 				switch (strlen(tok)) {
 				case 4:
 				case 2:
-					store_mday(last_token, &t);
+					if (!store_mday(last_token, &t))
+						goto string_garbled;
 					mdaydone++;
-					store_year(atoi(tok), &t);
+					if (!store_year(atoi(tok), &t))
+						goto string_garbled;
 					yeardone++;
 
 					if (monthdone && yeardone && mdaydone)
