@@ -153,7 +153,7 @@ static int store_yymmdd_date(const char *, struct tds_time *);
 static int store_monthname(const char *, struct tds_time *);
 static int store_numeric_date(const char *, struct tds_time *);
 static int store_mday(const char *, struct tds_time *);
-static int store_year(int, struct tds_time *);
+static int store_year(int, size_t, struct tds_time *);
 
 /* static int days_this_year (int years); */
 static bool is_timeformat(const char *);
@@ -2220,7 +2220,7 @@ string_to_datetime(const char *instr, TDS_UINT len, int desttype, CONV_RESULT * 
 					/* ONLY be the year part of an alphabetic date */
 
 				case 4:
-					if (!store_year(atoi(tok), &t))
+					if (!store_year(atoi(tok), strlen(tok), &t))
 						goto string_garbled;
 					yeardone++;
 					current_state = DOING_ALPHABETIC_DATE;
@@ -2295,7 +2295,7 @@ string_to_datetime(const char *instr, TDS_UINT len, int desttype, CONV_RESULT * 
 				else
 					switch (strlen(tok)) {
 					case 4:
-						if (!store_year(atoi(tok), &t))
+						if (!store_year(atoi(tok), strlen(tok), &t))
 							goto string_garbled;
 						yeardone++;
 						if (monthdone && yeardone && mdaydone)
@@ -2315,7 +2315,7 @@ string_to_datetime(const char *instr, TDS_UINT len, int desttype, CONV_RESULT * 
 							else
 								current_state = DOING_ALPHABETIC_DATE;
 						} else {
-							if (!store_year(atoi(tok), &t))
+							if (!store_year(atoi(tok), strlen(tok), &t))
 								goto string_garbled;
 							yeardone++;
 							if (monthdone && yeardone && mdaydone)
@@ -2359,7 +2359,7 @@ string_to_datetime(const char *instr, TDS_UINT len, int desttype, CONV_RESULT * 
 					if (!store_mday(last_token, &t))
 						goto string_garbled;
 					mdaydone++;
-					if (!store_year(atoi(tok), &t))
+					if (!store_year(atoi(tok), strlen(tok), &t))
 						goto string_garbled;
 					yeardone++;
 
@@ -2393,14 +2393,19 @@ string_to_datetime(const char *instr, TDS_UINT len, int desttype, CONV_RESULT * 
 		return sizeof(TDS_DATE);
 	}
 	dt_time = t.tm_hour * 60 + t.tm_min;
-	/* TODO check for overflow */
 	if (desttype == SYBDATETIME4) {
+		/* 1900-01-01 to 2079-06-06 */
+		if (dt_days < 0 || dt_days > 65535)
+			return TDS_CONVERT_OVERFLOW;
 		cr->dt4.days = dt_days;
 		cr->dt4.minutes = dt_time;
 		return sizeof(TDS_DATETIME4);
 	}
 	dt_time = dt_time * 60 + t.tm_sec;
 	if (desttype == SYBDATETIME) {
+		/* minimum is 1753-01-01 */
+		if (dt_days < -53690)
+			return TDS_CONVERT_OVERFLOW;
 		cr->dt.dtdays = dt_days;
 		cr->dt.dttime = dt_time * 300 + (t.tm_ns / 1000000u * 300 + 150) / 1000;
 		return sizeof(TDS_DATETIME);
@@ -2734,12 +2739,26 @@ is_timeformat(const char *datestr)
 	return true;
 }
 
+/**
+ * Store a year
+ * @param year   year
+ * @param digits number of digits used to write the year, four digits are
+ *               always a full year ("0099" is not 1999)
+ * @param t      where to store year
+ */
 static int
-store_year(int year, struct tds_time *t)
+store_year(int year, size_t digits, struct tds_time *t)
 {
 
 	if (year < 0)
 		return 0;
+
+	if (digits == 4) {
+		if (year < 1)
+			return 0;
+		t->tm_year = year - 1900;
+		return 1;
+	}
 
 	if (year < 100) {
 		if (year > 49)
@@ -2784,6 +2803,7 @@ store_numeric_date(const char *datestr, struct tds_time *t)
 	char last_char = 0;
 	const char *s;
 	int month = 0, year = 0, mday = 0;
+	size_t year_digits = 0;
 
 	/* Its YYYY-MM-DD format */
 
@@ -2810,8 +2830,10 @@ store_numeric_date(const char *datestr, struct tds_time *t)
 				month = (month * 10) + (*s - '0');
 			if (state == TDS_DAY)
 				mday = (mday * 10) + (*s - '0');
-			if (state == TDS_YEAR)
+			if (state == TDS_YEAR) {
 				year = (year * 10) + (*s - '0');
+				year_digits++;
+			}
 		}
 		last_char = *s;
 	}
@@ -2825,7 +2847,7 @@ store_numeric_date(const char *datestr, struct tds_time *t)
 	else
 		return 0;
 
-	return store_year(year, t);
+	return store_year(year, year_digits, t);
 
 }
 
@@ -2858,7 +2880,7 @@ store_dd_mon_yyy_date(char *datestr, struct tds_time *t)
 		year = atoi(&datestr[7]);
 		tdsdump_log(TDS_DBG_INFO1, "store_dd_mon_yyy_date: year %d\n", year);
 
-		return store_year(year, t);
+		return store_year(year, strlen(&datestr[7]), t);
 	} else {
 		strlcpy(mon, &datestr[2], 4);
 
@@ -2870,7 +2892,7 @@ store_dd_mon_yyy_date(char *datestr, struct tds_time *t)
 		year = atoi(&datestr[5]);
 		tdsdump_log(TDS_DBG_INFO1, "store_dd_mon_yyy_date: year %d\n", year);
 
-		return store_year(year, t);
+		return store_year(year, strlen(&datestr[5]), t);
 	}
 
 }
@@ -2967,7 +2989,7 @@ store_yymmdd_date(const char *datestr, struct tds_time *t)
 	else
 		return 0;
 
-	return (store_year(year, t));
+	return (store_year(year, strlen(datestr) - 4, t));
 
 }
 

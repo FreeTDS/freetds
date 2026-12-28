@@ -24,8 +24,9 @@
 #include <assert.h>
 #include <freetds/tds/convert.h>
 
-/* expected value for syntax errors, other values are days from 1900-01-01 */
+/* expected values for errors, other values are days from 1900-01-01 */
 #define ERR_SYNTAX   (-10000000)
+#define ERR_OVERFLOW (-20000000)
 
 static TDSCONTEXT *ctx;
 
@@ -40,12 +41,16 @@ test(const char *str, int desttype, int expected)
 	res = tds_convert(ctx, SYBVARCHAR, str, (TDS_UINT) strlen(str), desttype, &cr);
 	if (res == TDS_CONVERT_SYNTAX)
 		days = ERR_SYNTAX;
+	else if (res == TDS_CONVERT_OVERFLOW)
+		days = ERR_OVERFLOW;
 	else if (res < 0)
-		days = ERR_SYNTAX + res;
+		days = res;
 	else if (desttype == SYBDATETIME)
 		days = cr.dt.dtdays;
 	else if (desttype == SYBDATE)
 		days = cr.date;
+	else if (desttype == SYBDATETIME4)
+		days = cr.dt4.days;
 	else
 		days = cr.dta.date;
 
@@ -82,6 +87,28 @@ TEST_MAIN()
 	test("32-Dec-1999", SYBDATETIME, ERR_SYNTAX);
 	test("Dec 32 1999", SYBDATETIME, ERR_SYNTAX);
 	test("32 Dec 1999", SYBDATETIME, ERR_SYNTAX);
+
+	/* a year with four digits is not a short one */
+	test("0001-01-01", SYBMSDATE, -693595);
+	test("0099-05-06", SYBMSDATE, -657676);
+	test("00990506", SYBMSDATE, -657676);
+	test("05/06/0099", SYBMSDATE, -657676);
+	test("06-May-0099", SYBMSDATE, -657676);
+	test("May 6 0099", SYBMSDATE, -657676);
+	test("6 May 0099", SYBMSDATE, -657676);
+	test("0000-01-01", SYBMSDATE, ERR_SYNTAX);
+	test("01/01/00", SYBMSDATE, 36524);
+
+	/* limits of the types */
+	test("1752-12-31", SYBMSDATE, -53691);
+	test("1752-12-31", SYBMSDATETIME2, -53691);
+	test("1752-12-31", SYBDATE, -53691);
+	test("1752-12-31", SYBDATETIME, ERR_OVERFLOW);
+	test("1753-01-01", SYBDATETIME, -53690);
+	test("1899-12-31", SYBDATETIME4, ERR_OVERFLOW);
+	test("1900-01-01", SYBDATETIME4, 0);
+	test("2079-06-06", SYBDATETIME4, 65535);
+	test("2079-06-07", SYBDATETIME4, ERR_OVERFLOW);
 
 	tds_free_context(ctx);
 	return 0;
