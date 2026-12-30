@@ -28,6 +28,7 @@ TESTS =	\
 	strftime$(EXEEXT) \
 	log_elision$(EXEEXT) \
 	convert_bounds$(EXEEXT) \
+	convert_date$(EXEEXT) \
 	tls$(EXEEXT) \
 	sec_negotiate$(EXEEXT) \
 	file_stream$(EXEEXT) \
@@ -75,6 +76,7 @@ freeze_SOURCES	=	freeze.c
 strftime_SOURCES	=	strftime.c
 log_elision_SOURCES	=	log_elision.c
 convert_bounds_SOURCES	=	convert_bounds.c
+convert_date_SOURCES	=	convert_date.c
 tls_SOURCES	=	tls.c
 sec_negotiate_SOURCES	= sec_negotiate.c
 file_stream_SOURCES =       file_stream.c
