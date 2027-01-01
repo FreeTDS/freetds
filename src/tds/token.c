@@ -1080,6 +1080,12 @@ tds_process_col_name(TDSSOCKET *tds)
 
 	CHECK_TDS_EXTRA(tds);
 
+	/* This token should not be used if the server is as least TDS 5.0.
+	 * This prevents some possible security issues.
+	 */
+	if (IS_TDS50_PLUS(tds->conn))
+		return TDS_FAIL;
+
 	hdrsize = tds_get_usmallint(tds);
 
 	if ((num_names = tds_read_namelist(tds, hdrsize, &head, 0)) < 0)
@@ -1315,6 +1321,7 @@ tds_process_tabname(TDSSOCKET *tds)
 static TDSRET
 tds_process_colinfo(TDSSOCKET * tds, char **names, int num_names)
 {
+	TDSRET res;
 	unsigned int hdrsize, l;
 	TDSCOLUMN *curcol;
 	TDSRESULTINFO *info;
@@ -1330,7 +1337,8 @@ tds_process_colinfo(TDSSOCKET * tds, char **names, int num_names)
 	hdrsize = tds_get_usmallint(tds);
 
 	info = tds->current_results;
-
+#define return TDS_RETURN_FREE_INFO
+	info->ref_count++;
 	while (bytes_read < hdrsize) {
 
 		tds_get_n(tds, &col_info, 3);
@@ -1347,7 +1355,7 @@ tds_process_colinfo(TDSSOCKET * tds, char **names, int num_names)
 
 			if (names && col_info.num_table > 0 && col_info.num_table <= num_names)
 				if (!tds_dstr_copy(&curcol->table_name, names[col_info.num_table - 1]))
-					return TDS_FAIL;
+					return (TDS_FAIL);
 		}
 		/* read real column name */
 		if (col_info.flags & 0x20) {
@@ -1366,7 +1374,11 @@ tds_process_colinfo(TDSSOCKET * tds, char **names, int num_names)
 		}
 	}
 
-	return TDS_SUCCESS;
+	return (TDS_SUCCESS);
+
+#undef return
+exit:
+	return res;
 }
 
 /**
@@ -1476,6 +1488,7 @@ tds_process_param_result_tokens(TDSSOCKET * tds)
 static TDSRET
 tds_process_params_result_token(TDSSOCKET * tds)
 {
+	TDSRET res;
 	unsigned int i;
 	TDSPARAMINFO *info;
 
@@ -1486,11 +1499,17 @@ tds_process_params_result_token(TDSSOCKET * tds)
 	if (!info)
 		return TDS_FAIL;
 
+#define return TDS_RETURN_FREE_INFO
+	info->ref_count++;
 	for (i = 0; i < info->num_cols; i++) {
 		TDSCOLUMN *curcol = info->columns[i];
 		TDS_PROPAGATE(curcol->funcs->get_data(tds, curcol));
 	}
-	return TDS_SUCCESS;
+	return (TDS_SUCCESS);
+
+#undef return
+exit:
+	return res;
 }
 
 /**
@@ -2031,6 +2050,7 @@ exit:
 static TDSRET
 tds_process_compute(TDSSOCKET * tds)
 {
+	TDSRET res;
 	unsigned int i;
 	TDSCOLUMN *curcol;
 	TDSCOMPUTEINFO *info;
@@ -2053,14 +2073,20 @@ tds_process_compute(TDSSOCKET * tds)
 	}
 	tds_set_current_results(tds, info);
 
+#define return TDS_RETURN_FREE_INFO
+	info->ref_count++;
 	for (i = 0; i < info->num_cols; i++) {
 		curcol = info->columns[i];
 		if (TDS_FAILED(curcol->funcs->get_data(tds, curcol))) {
 			tdsdump_log(TDS_DBG_INFO1, "tds_process_compute() FAIL: get_data() failed\n");
-			return TDS_FAIL;
+			return (TDS_FAIL);
 		}
 	}
-	return TDS_SUCCESS;
+	return (TDS_SUCCESS);
+
+#undef return
+exit:
+	return res;
 }
 
 /**
@@ -2070,6 +2096,7 @@ tds_process_compute(TDSSOCKET * tds)
 static TDSRET
 tds_process_row(TDSSOCKET * tds)
 {
+	TDSRET res;
 	unsigned int i;
 	TDSCOLUMN *curcol;
 	TDSRESULTINFO *info;
@@ -2080,12 +2107,18 @@ tds_process_row(TDSSOCKET * tds)
 	if (!info || info->num_cols <= 0)
 		return TDS_FAIL;
 
+#define return TDS_RETURN_FREE_INFO
+	info->ref_count++;
 	for (i = 0; i < info->num_cols; i++) {
 		tdsdump_log(TDS_DBG_INFO1, "tds_process_row(): reading column %d\n", i);
 		curcol = info->columns[i];
 		TDS_PROPAGATE(curcol->funcs->get_data(tds, curcol));
 	}
-	return TDS_SUCCESS;
+	return (TDS_SUCCESS);
+
+#undef return
+exit:
+	return res;
 }
 
 /**
@@ -2094,6 +2127,7 @@ tds_process_row(TDSSOCKET * tds)
 static TDSRET
 tds_process_nbcrow(TDSSOCKET * tds)
 {
+	TDSRET res;
 	unsigned int i;
 	TDSCOLUMN *curcol;
 	TDSRESULTINFO *info;
@@ -2105,6 +2139,8 @@ tds_process_nbcrow(TDSSOCKET * tds)
 	if (!info || info->num_cols <= 0)
 		return TDS_FAIL;
 
+#define return TDS_RETURN_FREE_INFO
+	info->ref_count++;
 	nbcbuf = (char *) alloca((info->num_cols + 7) / 8);
 	tds_get_n(tds, nbcbuf, (info->num_cols + 7) / 8);
 	for (i = 0; i < info->num_cols; i++) {
@@ -2116,7 +2152,11 @@ tds_process_nbcrow(TDSSOCKET * tds)
 			TDS_PROPAGATE(curcol->funcs->get_data(tds, curcol));
 		}
 	}
-	return TDS_SUCCESS;
+	return (TDS_SUCCESS);
+
+#undef return
+exit:
+	return res;
 }
 
 static TDSRET
