@@ -1261,7 +1261,6 @@ tds71_read_table_names(TDSSOCKET *tds, int remainder, TDSNAMELIST **p_head)
 
 /**
  * Process list of table from network.
- * This token is only TDS 4.2
  * \tds
  */
 static TDSRET
